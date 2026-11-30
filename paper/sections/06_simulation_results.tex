@@ -330,23 +330,20 @@ SNRs and surpasses all four sparse-recovery baselines at moderate and high
 SNR. With pilot-based phase estimation, GP-MP-EP increases NMSE by only
 $0.28$--$0.60$~dB over known-phase GP-MP with nearly identical AER.
 
-In Fig.~\ref{fig:cstmp-pilots}, NMSE decreases as $Q$ increases from $8$
-to $24$ because additional frames improve the measurement ratio $Q/(KN)$
-and accumulate pilot energy on the same effective channel. With fixed
-energy per frame, GP-MP and GP-MP-EP reach $-12$~dB NMSE with $16$ frames
-versus $20$ for STMP ($20\%$ fewer), and outperform all baselines at every
-$Q$. Reducing $Q$ from $12$ to $8$ increases the NMSE of GP-MP by only
-$2.83$~dB (from $-11.62$ to $-8.79$~dB), while the NMSE of adapted STMP
-rises from $-4.72$ to about $33$~dB. In finite dimensions, the measurement
-matrix can affect how closely the effective noise at the denoiser input
-follows the assumed Gaussian model~\cite{cai2026}. This sensitivity may
-help explain the sharp degradation of adapted STMP. GP-MP achieves lower
-denoising NMSE than STMP at low input SNR (Fig.~\ref{fig:cstmp-denoising})
-and uses the posterior expected residual power in~\eqref{eq:query-variance-target}
-to adjust the denoiser input variance. Both features may contribute to its
-smaller NMSE increase with fewer pilot frames.
-GP-MP-EP remains within $0.29$--$0.49$~dB of GP-MP
-across all $Q$.
+Increasing $Q$ from $8$ to $24$ raises the measurement ratio $Q/(KN)$
+and the pilot energy accumulated on each channel, lowering NMSE
+(Fig.~\ref{fig:cstmp-pilots}). With fixed energy per frame,
+GP-MP and GP-MP-EP outperform all baselines at every tested $Q$, reaching
+$-12$~dB NMSE with $16$ frames versus $20$ for adapted STMP ($20\%$ fewer).
+When $Q$ drops from $12$ to $8$, GP-MP's NMSE rises by $2.83$~dB
+(from $-11.62$ to $-8.79$~dB), while adapted STMP's rises from $-4.72$
+to about $33$~dB. Adapted STMP's sharp degradation may reflect the sensitivity of the
+Gaussian effective-noise approximation to the finite-dimensional
+measurement matrix~\cite{cai2026}. GP-MP's lower denoising NMSE at low SNR
+(Fig.~\ref{fig:cstmp-denoising}) and its use of posterior expected residual
+power to adjust the input variance in~\eqref{eq:query-variance-target}
+may explain its smaller NMSE increase.
+GP-MP-EP remains within $0.29$--$0.49$~dB of GP-MP across all $Q$.
 
 In Fig.~\ref{fig:cstmp-users}, NMSE rises as $K$ increases from $20$ to
 $100$ because both the measurement ratio $Q/(KN)$ decreases and the

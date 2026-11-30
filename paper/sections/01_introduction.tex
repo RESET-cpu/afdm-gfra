@@ -6,9 +6,9 @@ connectivity for massive Internet of Things (IoT)
 deployments~\cite{zhang2019_6g}. To serve devices in remote areas with limited
 terrestrial coverage, low Earth orbit (LEO) satellites complement cellular
 networks for applications such as smart agriculture and climate
-monitoring~\cite{kodheli2021,shen2025}. These power-limited devices transmit
-short packets sporadically, with only a small fraction active at any given
-time~\cite{liu2018,mei2022}. Both grant-based and grant-free random access have been considered for such
+monitoring~\cite{kodheli2021,shen2025}. Such remote IoT devices are typically
+power-limited and transmit short packets sporadically, with only a small
+fraction active at any given time~\cite{liu2018,mei2022}. Both grant-based and grant-free random access have been considered for such
 sporadic uplink transmissions~\cite{mei2022,xu2026}. In grant-based random
 access, an active device must obtain an uplink grant before transmitting its
 data~\cite{mei2022}. This handshaking incurs signaling overhead, and the long
@@ -153,9 +153,7 @@ $-12$~dB NMSE with $16$ pilot frames, compared with $20$ for adapted STMP
 
 \end{enumerate}
 
-The remainder of this paper is organized as follows. Section~\ref{sec:system}
-presents the system model and the multi-frame AFDM input--output relationship.
-Sections~\ref{sec:algorithm}--\ref{sec:overall} develop the GP-MP algorithm
-and analyze its computational complexity.
-Section~\ref{sec:simulations} presents the simulation results, and
-Section~\ref{sec:conclusion} concludes this paper.
+Section~\ref{sec:system} presents the multi-frame AFDM input--output model.
+Sections~\ref{sec:algorithm}--\ref{sec:overall} develop GP-MP and analyze
+its complexity. Section~\ref{sec:simulations} reports simulation results,
+and Section~\ref{sec:conclusion} concludes the paper.

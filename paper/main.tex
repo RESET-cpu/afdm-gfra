@@ -50,28 +50,30 @@ Posts and Telecommunications, Beijing 100876, China (e-mails:
 \begin{abstract}
 This paper investigates global navigation satellite system (GNSS)-independent
 grant-free random access (GFRA) in low Earth orbit satellite Internet of Things
-systems. Without GNSS assistance, devices cannot perform accurate time and
-frequency precompensation, leaving large differential delays and Doppler shifts
-at the satellite. For conventional orthogonal frequency division multiplexing
-systems, these uncompensated effects induce severe inter-symbol and
-inter-carrier interference, degrading joint activity detection and channel
-estimation (JADCE). To address this challenge, a multi-frame affine frequency
-division multiplexing (AFDM) transmission scheme is proposed. Specifically,
-AFDM represents the doubly dispersive satellite channel in a compact manner.
-Moreover, under a quasi-static delay--Doppler channel across a block,
-consecutive frames differ only by Doppler-induced phase rotations, allowing
-multi-frame pilots to add observations without increasing unknown channel
-coefficients. Furthermore, a generative-prior message-passing (GP-MP) algorithm is developed
-for JADCE from these multi-frame pilot observations. For channel estimation, rather than imposing
-sparsity or fixed grids, GP-MP embeds a score-based denoiser learned from AFDM
-effective-channel samples into message passing to capture off-grid leakage from
-practical fractional delays and Doppler shifts. In addition, the denoiser's
-divergence directly provides the required posterior variance, avoiding the
-training and onboard storage overhead of a separate variance network. For
-activity detection, a binary classifier learns the active-versus-inactive log
-likelihood ratio to overcome the overestimation bias of Gaussian
-activity updates. Simulations demonstrate the effectiveness of the proposed
-multi-frame AFDM GP-MP scheme in activity detection and channel estimation.
+systems. Without GNSS assistance, devices lack time and frequency
+precompensation, leaving large differential delays and Doppler shifts at the
+satellite. For conventional orthogonal frequency division multiplexing systems,
+differential delays exceeding the cyclic prefix cause inter-symbol
+interference, while uncompensated Doppler shifts cause inter-carrier
+interference. Both impair joint activity detection and channel estimation in
+GFRA. To address this challenge, a multi-frame affine frequency division
+multiplexing (AFDM)-based random access scheme is proposed. Specifically, AFDM
+represents the doubly dispersive satellite channel in a compact manner.
+Moreover, since the delay--Doppler channel varies slowly over a block,
+effective channels across frames differ only by Doppler-induced phase
+rotations. Multi-frame pilots thus add observations without increasing unknown
+channel coefficients. Furthermore, we develop a generative-prior
+message-passing (GP-MP) algorithm to estimate channels and identify active
+devices from these observations. In particular, for channel estimation,
+continuous delays and Doppler shifts cause off-grid leakage across the AFDM
+effective channel, degrading grid-based sparse recovery. GP-MP instead uses a
+score-based denoiser trained on channel samples to capture this leakage
+directly. In addition, the denoiser's divergence yields the posterior variance,
+avoiding the training and onboard storage overhead of a separate variance
+network. Meanwhile, for activity detection, a binary classifier replaces biased
+Gaussian updates by learning the active-versus-inactive log likelihood ratio,
+suppressing false alarms and stabilizing convergence. Simulations demonstrate
+the effectiveness of the proposed multi-frame AFDM GP-MP scheme.
 \end{abstract}
 \begin{IEEEkeywords}
 Affine frequency division multiplexing, grant-free
