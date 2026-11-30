@@ -119,7 +119,7 @@ def draw(name,raw,cfg):
         fig.subplots_adjust(left=.155,right=.965,bottom=.46/2.65,top=1-.09/2.65)
         curves=add_curves(ax,raw,cfg)
         label={'convergence':'Receiver iteration','user_count':'Number of candidate devices',
-               'activity_probability':'Nominal activity probability'}[name]
+               'activity_probability':'Activity probability'}[name]
         axis_style(ax,label,[x for c in curves for x in c['x']])
         style.nmse_axis(ax,[y for c in curves for y in c['y']])
         if name=='convergence':
