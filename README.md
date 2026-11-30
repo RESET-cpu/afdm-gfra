@@ -2,7 +2,7 @@
 
 面向低轨卫星物联网的 GNSS-independent AFDM 免授权随机接入研究。代码包括多帧 AFDM 观测模型、联合活动检测与信道估计接收机 GP-MP / GP-MP-EP、STMP 与传统基线，以及实验和绘图入口。
 
-[阅读论文](paper/main.pdf) · [完整稿](paper/main_full.pdf) · [运行与复现](REPRODUCING.md) · [代码导读](src/README.md)
+[阅读论文](paper/main.pdf) · [运行与复现](REPRODUCING.md) · [代码导读](src/README.md)
 
 ## 快速开始
 

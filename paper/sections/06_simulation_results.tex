@@ -8,13 +8,16 @@
 The default system parameters are listed in
 Table~\ref{tab:simulation-parameters}. Devices are uniformly distributed
 within the satellite beam, and their delays, Doppler shifts, and array
-responses follow the satellite-device geometry. Large-scale effects are
-compensated. Channels follow the NTN-TDL-D profile \cite{shen2025},
+responses follow the satellite-device geometry. Large-scale fading is
+assumed to be compensated. Channels follow profile D of the 3GPP non-terrestrial network tapped delay
+line (NTN-TDL) model~\cite{3gpp38811,shen2025},
 with delay spread uniformly distributed over $[30,50]$~ns. The
-line-of-sight gain has fixed amplitude and uniform phase, and the
-diffuse gains are proper complex Gaussian.
-We generate $50{,}000$ training channels and $5{,}000$ validation
-channels.
+line-of-sight gain has a fixed amplitude and a phase uniformly distributed
+over $[0,2\pi)$. The diffuse path gains are zero-mean proper complex
+Gaussian random variables.
+Each dataset sample is the effective channel matrix $\mathbf H_k$
+of one device across all $M$ receive antennas. We use $50{,}000$
+samples for training and $5{,}000$ for validation.
 
 For $Q\leq KN$, the pilots are constructed from distinct DFT rows
 $r_q\in\{0,\ldots,KN-1\}$, with a column permutation
@@ -28,14 +31,14 @@ $\phi_{kn}\sim\mathcal U[0,2\pi)$:
 \end{equation}
 
 The received SNR is defined as the average per-entry power of
-$\mathbf A\mathbf X$ divided by $\sigma^2$. We set
-$\sigma^2$ separately for each trial to obtain the specified SNR.
+$\mathbf A\mathbf X$ divided by $\sigma^2$.
 
 \begin{table}[!t]
 \caption{Simulation Parameters}
 \label{tab:simulation-parameters}
 \centering
-\small
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
 \begin{tabular}{@{}ll@{}}
 \toprule
 Parameter & Value \\
@@ -63,22 +66,19 @@ Default $(K,Q,p)$ & $(40,16,0.1)$ \\
 \subsubsection{Network Architectures and Training}
 \label{sec:network-settings}
 \label{sec:training-settings}
-The denoiser uses the RefineNet \cite{lin2017} variant in
-\cite{song2019}, with the real and imaginary parts of the channel
-matrix as input.
-Each stage contains two residual blocks, each with two
-$3\times3$ convolutions, conditional instance normalization, and
-exponential linear unit (ELU) activations.
-The stage outputs are combined by four refinement blocks that restore
-the spatial resolution, with $3\times3$ convolutions at the network
-input and output. Table~\ref{tab:network-architectures} lists the channel
-widths and spatial resolutions of both networks.
+The denoiser uses the RefineNet \cite{lin2017} variant in \cite{song2019}. Its
+input consists of $2M$ real-valued $N\times N$ maps containing the real and
+imaginary channel components for the $M$ receive antennas.
+The noise level conditions the normalization layers, and the denoiser
+adopts the preconditioning in \cite{karras2022}.
+Table~\ref{tab:network-architectures} summarizes both network architectures.
 
 \begin{table}[!t]
 \caption{Network Architectures}
 \label{tab:network-architectures}
 \centering
-\small
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lcc@{}}
 \toprule
@@ -104,105 +104,75 @@ Fully connected layers & $128,1$ & --- \\
 \end{tabular}
 \end{table}
 
-Noise conditioning uses a fully connected embedding with
-sigmoid-weighted linear unit (SiLU) activations, projected to the
-normalization layers.
-The denoiser also adopts the preconditioning in \cite{karras2022}:
-
-\begin{equation}
- \begin{aligned}
- \mathbf f_\theta(\mathbf u,v)
- &=c_{\rm skip}(v)\mathbf u+c_{\rm out}(v)
-   \mathbf g_\theta(c_{\rm in}(v)\mathbf u,v),\\
- c_{\rm in}(v)&=(\sigma_{\rm d}^2+v/2)^{-1/2},\\
- c_{\rm skip}(v)&=\frac{\sigma_{\rm d}^2}{\sigma_{\rm d}^2+v/2},\\
- c_{\rm out}(v)&=\left(\frac{\sigma_{\rm d}^2 v/2}
- {\sigma_{\rm d}^2+v/2}\right)^{1/2}.
- \end{aligned}
- \label{eq:mean-preconditioning}
-\end{equation}
-
-Here $\sigma_{\rm d}^2=1/2$ is the nominal variance per real coordinate after
-normalization, and $\mathbf g_\theta$ is the RefineNet described above.
-
 The classifier estimates the log likelihood ratio from $\mathbf R$, $v$,
-$\mathbf F_\theta(\mathbf R,v)$, and five scalar features derived from these
-inputs, describing the noise level, input/output/residual energies, and the
-real inner product between the two matrices. Each of its three convolutional stages contains two
-$3\times3$ convolutions with SiLU activations and receives a
-noise-dependent embedding. The fully connected layers in
-Table~\ref{tab:network-architectures} combine the convolutional features
-and scalar inputs to produce one logit per device.
+$\mathbf H^{\rm post}$, and five scalar features derived from these
+inputs. These features describe the noise level, three energy terms (of the input,
+denoised output, and residual), and the real part of the inner product between $\mathbf R$
+and $\mathbf H^{\rm post}$. Its convolutional stages are conditioned on $v$,
+and the fully connected layers combine the convolutional features and scalar
+inputs to produce one logit per device.
 
-We train the denoiser by minimizing \eqref{eq:first-loss}. The variance $v$
-is sampled uniformly on a logarithmic scale over $[10^{-3},10^2]$.
-We use Adam for $200$ epochs with batch size $64$, initial learning
-rate $10^{-4}$, and exponential moving average decay $0.999$.
-STMP uses the same clean channels and number of epochs.
+We train the denoiser by minimizing \eqref{eq:first-loss} with $v$
+sampled log-uniformly over $[10^{-3},10^2]$ using Adam for $200$ epochs
+(batch size $64$, initial learning rate $10^{-4}$, exponential moving
+average decay $0.999$), and train the STMP score networks on the same dataset
+for the same number of epochs. With the denoiser frozen, the classifier is trained
+via \eqref{eq:classifier-loss} for $100$ epochs (batch size $32$, initial
+learning rate $3\times10^{-4}$). Both networks use the lowest-validation-loss
+checkpoint. Training and simulations are performed on an NVIDIA GeForce RTX 5080
+GPU and an AMD Ryzen 9 9900X CPU.
 
-With the denoiser parameters frozen, we train the classifier using
-\eqref{eq:classifier-loss} for $100$ epochs, with batch size $32$
-and initial learning rate $3\times10^{-4}$. For both networks, we select
-the model with the lowest validation loss.
-
-\subsubsection{Compared Receivers}
-\label{sec:compared-receivers}
-We compare GP-MP with five baselines. GP-MP-EP uses estimated phases;
-the other configurations use known phases:
-\begin{itemize}[leftmargin=*,topsep=2pt,itemsep=2pt,parsep=0pt]
-
-\item \textbf{STMP:} We adapt STMP \cite{cai2026} to the multi-frame
-AFDM model, retaining its white-noise-trained first- and second-order
-score networks for posterior mean and variance estimation. We replace
-its Gaussian-message-based activity-probability update with a learned
-density-ratio estimator trained using the corresponding first-order network.
-\begin{samepage}
-\item \textbf{Simultaneous orthogonal matching pursuit (SOMP)}
-\cite{TroppGilbertStrauss2006SOMP}: This method selects dictionary atoms
-shared by the receive antennas and estimates their coefficients by
-least squares. We use an integer delay--Doppler dictionary
-and select up to $64$ atoms.
-\par
-\end{samepage}
-\item \textbf{GAMP-SBL:} This method uses generalized approximate message
-passing in sparse Bayesian learning \cite{ZhangFanHaoQuan2023GAMPSBL}.
-Our implementation uses the integer delay--Doppler dictionary,
-shares row precisions across receive antennas, and allows up to
-$1{,}000$ iterations.
-\item \textbf{GNN-ASPL:} This method alternates AMP-based channel estimation
-with adaptive sparsity pattern learning using a graph neural network
-\cite{ding2026}. It uses the same integer delay--Doppler dictionary and
-a $10$-layer network.
-\item \textbf{Off-grid SBL:} In addition to the channel coefficients,
-this method estimates continuous delay and Doppler offsets through a
-first-order linear approximation of the dictionary
-\cite{WeiEtAl2022OffgridSBL}. We allow up to $120$ iterations.
-For the SNR comparison, we use $7$, $13$, or $25$ Doppler grid points,
-with $112$ delay grid points in all three configurations.
-\end{itemize}
-
-% Keep the convergence plot and activity table together in the next column.
-\renewcommand{\topfraction}{0.8}
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{channel_denoising.pdf}}
+\makebox[\columnwidth][c]{\includegraphics[width=85mm]{channel_denoising.pdf}}
 \caption{Channel denoising under AWGN with known variance.}
 \label{fig:cstmp-denoising}
 \end{figure}
 
-\begin{figure}[t]
+\subsubsection{Compared Receivers}
+\label{sec:compared-receivers}
+All receivers use the multi-frame AFDM observations in \eqref{eq:mmv}.
+The four sparse-recovery baselines build dictionaries by sampling
+\eqref{eq:path-operator-system} on a delay--Doppler grid. Only GP-MP-EP
+(where EP denotes estimated phases) estimates inter-frame phases from
+pilots; all other receivers use known phases.
+
+\begin{itemize}[leftmargin=*,topsep=2pt,itemsep=1.5pt,parsep=0pt]
+\item \textbf{STMP:} Adapted from \cite{cai2026} to multi-frame AFDM with
+white-noise-trained first- and second-order score networks for posterior
+mean and variance, and a learned density-ratio classifier trained on its
+first-order outputs in place of the Gaussian activity update (compared
+separately in Section~\ref{sec:activity-evidence}).
+\item \textbf{SOMP:} Uses simultaneous orthogonal matching pursuit to select up
+to $64$ integer delay--Doppler dictionary atoms shared across antennas and
+estimate coefficients by least squares \cite{TroppGilbertStrauss2006SOMP}.
+\item \textbf{GAMP-SBL:} Uses generalized approximate message passing
+(GAMP) for SBL \cite{ZhangFanHaoQuan2023GAMPSBL} on
+the integer dictionary with antenna-shared row precisions (up to
+$1{,}000$ iterations).
+\item \textbf{GNN-ASPL:} Alternates approximate message passing channel
+estimation with GNN-based adaptive sparsity pattern learning \cite{ding2026} on
+the integer dictionary ($10$ layers).
+\item \textbf{Off-grid SBL:} Jointly estimates channel coefficients and
+continuous delay--Doppler offsets via a first-order dictionary
+linearization \cite{WeiEtAl2022OffgridSBL} (up to $120$ iterations),
+with $112$ delay grid points and $7$, $13$, or $25$ Doppler grid points.
+\end{itemize}
+
+\begin{figure}[!t]
 \centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{convergence.pdf}}
+\makebox[\columnwidth][c]{\includegraphics[width=85mm]{convergence.pdf}}
 \caption{NMSE versus iteration at $0$~dB, with $K=40$, $Q=16$,
 and $p=0.1$.}
 \label{fig:cstmp-convergence}
-\par\vspace{\floatsep}
-\begingroup
-\makeatletter\def\@captype{table}\makeatother
+\end{figure}
+
+\begin{table}[!t]
 \caption{Activity Detection Performance and Iteration-Limit Rates}
 \label{tab:activity-evidence}
 \centering
-\small
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}rcccccccc@{}}
 \toprule
@@ -225,187 +195,184 @@ $4$ & $4.800$ & $1$ & $0.025$ & $0$ & $32.050$ & $19$ & $0.025$ & $0$ \\
 $6$ & $4.225$ & $0$ & $0.025$ & $0$ & $27.425$ & $11$ & $0.025$ & $0$ \\
 \bottomrule
 \end{tabular}
-\endgroup
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{snr_comparison.pdf}}
-\caption{Channel NMSE and AER versus SNR with $K=40$, $Q=16$,
-and $p=0.1$.}
-\label{fig:cstmp-snr}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{pilot_frames.pdf}}
-\caption{Channel NMSE versus the number of pilot frames at
-$0$~dB, with $K=40$ and $p=0.1$.}
-\label{fig:cstmp-pilots}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{user_count.pdf}}
-\caption{Channel NMSE versus the number of candidate devices
-at $0$~dB, with $Q=16$ and $p=0.1$.}
-\label{fig:cstmp-users}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\makebox[\columnwidth][c]{\includegraphics[width=88.9mm]{activity_probability.pdf}}
-\caption{Channel NMSE versus activity probability at
-$0$~dB, with $K=40$ and $Q=16$.}
-\label{fig:cstmp-activity}
-\end{figure}
+\end{table}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=177.8mm]{cross_channel.pdf}
-\caption{Channel NMSE for NTN-TDL profiles A, B, and C (from left
-to right), with $K=40$, $Q=16$, and $p=0.1$.}
-\label{fig:cstmp-cross}
+\begin{minipage}[t]{\columnwidth}
+\centering
+\makebox[\columnwidth][c]{\includegraphics[width=84.5mm]{snr_comparison.pdf}}
+\caption{Channel NMSE and AER versus SNR with $K=40$, $Q=16$,
+and $p=0.1$.}
+\label{fig:cstmp-snr}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{\columnwidth}
+\centering
+\makebox[\columnwidth][c]{\includegraphics[width=84.5mm]{pilot_frames.pdf}}
+\caption{Channel NMSE versus the number of pilot frames at
+$0$~dB, with $K=40$ and $p=0.1$.}
+\label{fig:cstmp-pilots}
+\end{minipage}
+\par\vspace{5pt}
+\begin{minipage}[t]{\columnwidth}
+\centering
+\makebox[\columnwidth][c]{\includegraphics[width=84.5mm]{user_count.pdf}}
+\caption{Channel NMSE versus the number of candidate devices
+at $0$~dB, with $Q=16$ and $p=0.1$.}
+\label{fig:cstmp-users}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{\columnwidth}
+\centering
+\makebox[\columnwidth][c]{\includegraphics[width=84.5mm]{activity_probability.pdf}}
+\caption{Channel NMSE versus activity probability at
+$0$~dB, with $K=40$ and $Q=16$.}
+\label{fig:cstmp-activity}
+\end{minipage}
 \end{figure*}
 
 \subsubsection{Evaluation Settings and Metrics}
 \label{sec:receiver-settings}
-\label{sec:stopping-criteria}
-Phase estimation in GP-MP-EP covers $d\in[0,N)$ and
-$|\nu|\leq\nu_{\max}$, where $\nu_{\max}$ is the channel model's Doppler
-bound.
+Phase estimation in GP-MP-EP searches $d\in[0,N)$ and
+$|\nu|\leq\nu_{\max}$ (the channel Doppler bound); under
+$2Nc_1\in\mathbb N_+$ in \eqref{eq:continuous-waveform}, shifting $d$ by
+an integer multiple of $N$ only adds a constant phase to
+$\mathbf h_k^{\rm p}(d,\nu)$, leaving $\mathbf S$ in
+\eqref{eq:phase-covariance} invariant. GP-MP uses $\eta=0.4$, $L_z=1$, $\delta_{\rm FD}=10^{-2}$ in
+\eqref{eq:derivative-trace}, $\tau_{\min}=10^{-4}$, decision threshold $0.5$,
+and $I_{\max}=600$; stopping is checked from iteration $60$ with
+estimate/variance tolerance $5\times10^{-4}$ and activity tolerance $10^{-3}$
+over $5$ iterations, plus $10$ unchanged hard-decision steps.
 
-All receivers estimate the noise variance from the observations.
-STMP and GP-MP use an activity threshold of $0.5$ and default damping factors
-of $0.2$ and $0.4$, respectively.
-Their iterations are bounded by $I_{\min}=60$ and $I_{\max}=600$,
-with a relative-change tolerance of $5\times10^{-4}$.
-Convergence requires stable channel and activity estimates and
-consistent variance updates.
-\ifdefined\FullManuscript
-The complete stopping checks and tolerances are given in
-Appendix~\ref{app:implementation-settings}.
-\fi
-
-GP-MP uses $L_z=1$ and $\delta_{\rm FD}=10^{-2}$ in
-\eqref{eq:derivative-trace}. The posterior variance estimate has a
-lower bound $\tau_{\min}=10^{-4}$.
-
-The evaluation protocol specifies $1{,}000$ Monte Carlo trials per
-operating point.
-\ifdefined\FullManuscript
-Appendix~\ref{app:evaluation-protocol} gives the evaluation protocol.
-\fi
-
-The normalized mean-squared error (NMSE) is the total squared
-Frobenius error between $\widehat{\mathbf X}_k$ and $\mathbf X_k$
-divided by the total squared Frobenius norm of $\mathbf X_k$.
-Both totals include all evaluation trials and all $K$ devices;
-the ratio is expressed in decibels. For channel denoising, the same
-metric uses $\mathbf H$ in place of $\mathbf X$ and is accumulated
-over individual channel samples. The activity error rate (AER) is the
-total number of missed detections and false alarms divided by
-the product of $K$ and the number of evaluation trials.
+The NMSE is the total squared Frobenius error in estimating
+$\mathbf X_k$ divided by the total squared Frobenius norm of $\mathbf X_k$
+across all trials and $K$ devices (using $\mathbf H$ over individual
+samples for channel denoising). The AER is the total number of missed
+detections and false alarms divided by $K$ times the number of trials.
 
 \subsection{Channel Denoising Performance}
 \label{sec:denoising-performance}
 We first evaluate the channel denoisers under
 $\mathbf R=\mathbf H+\mathbf W$, where
-$\vect(\mathbf W)\sim\CN(\mathbf0,v\I)$ and $v$ is known.
-The nominal SNR is $-10\log_{10}v$ and takes six values from
-$-20$ to $30$~dB. The reference estimators are:
-\begin{itemize}[leftmargin=*,topsep=2pt,itemsep=2pt,parsep=0pt]
-\item \textbf{Least squares (LS):} The estimate is the noisy observation
-$\mathbf R$.
-\item \textbf{Gaussian-prior estimate:} The estimate is
-$\widehat P_H\mathbf R/(\widehat P_H+v)$.
-\item \textbf{Genie-aided MMSE:} We compute the analytic
-conditional MSE of the remaining Gaussian gains given the true path
-geometry, powers, and line-of-sight gain.
-\end{itemize}
-We also evaluate the four sparse-recovery baselines in this denoising
-setting.
+$\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$ and $v$ is known, at six
+nominal SNRs ($-10\log_{10}v$) from $-20$ to $30$~dB. We compare against
+least squares (LS), $\mathbf R$; the Gaussian-prior estimate
+$\widehat P_H\mathbf R/(\widehat P_H+v)$; a genie-aided MMSE reference
+(the analytic MMSE benchmark for the diffuse Gaussian gains given the
+true path delays, Doppler shifts, powers, and line-of-sight gain); and the four
+sparse-recovery baselines.
 
-Figure~\ref{fig:cstmp-denoising} shows that both learned denoisers
-achieve lower NMSE than LS and the Gaussian-prior estimate throughout
-the tested SNR range. Their advantage over the sparse-recovery baselines
-increases at moderate and high SNR, where these baselines approach error
-floors while the NMSE of the learned denoisers continues to decrease.
-The GP-MP denoiser yields lower NMSE at low SNR, whereas the STMP
-denoiser yields lower NMSE at high SNR.
-Both remain above the genie-aided reference.
+Both learned denoisers outperform LS and the Gaussian-prior estimate at
+every SNR in Fig.~\ref{fig:cstmp-denoising}. Fractional delays and Doppler
+shifts cause power leakage~\cite{huang2026} that integer-grid dictionaries
+cannot capture with a few atoms, while the first-order dictionary
+linearization in Off-grid SBL retains residual mismatch under finite grid
+spacing and multipath superposition. At high SNR, these dictionary errors
+dominate and induce error floors for all four sparse-recovery baselines,
+whereas the learned denoisers model the dense effective channel jointly
+and their NMSE continues to decrease.
+
+The GP-MP denoiser yields lower NMSE at low SNR due to its noise-level
+preconditioning~\cite{karras2022}, which is particularly beneficial
+during early high-interference MP iterations, whereas the
+STMP denoiser yields slightly lower NMSE at high SNR; both remain above
+the genie-aided reference.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=165mm]{cross_channel.pdf}
+\caption{Channel NMSE for NTN-TDL profiles A, B, and C (from left
+to right), with $K=40$, $Q=16$, and $p=0.1$.}
+\label{fig:cstmp-cross}
+\end{figure*}
 
 \subsection{Effect of Density Ratio Estimation}
 \label{sec:activity-evidence}
-To assess density ratio estimation, we compare the learned activity
-update with the Gaussian approximation in \eqref{eq:gaussian-activity},
-using the device-specific inputs $\mathbf R_k$, $\mathbf E_k$, and
-$\tau_k^{\rm ext}$.
+Table~\ref{tab:activity-evidence} compares the Gaussian activity update
+in \eqref{eq:gaussian-activity} with the learned density-ratio update at
+the default setting ($K=40$, $Q=16$, $p=0.1$) over $100$ Monte Carlo
+trials, keeping the channel denoiser fixed for each receiver. The learned update
+reduces AER for both receivers at every tested SNR.
 
-For both STMP and GP-MP, we change only the activity update and keep
-the remaining settings fixed. Table~\ref{tab:activity-evidence} reports
-the AER over
-all runs and the percentage reaching the $600$-iteration limit (Limit).
-
-As shown in Table~\ref{tab:activity-evidence}, for both receivers, the
-learned activity update yields lower AER than the Gaussian update at
-every tested SNR. No run using the learned update reaches the iteration
-limit, whereas some runs using the Gaussian update do.
+At $0$~dB, GP-MP with the Gaussian update yields $1{,}630$ false alarms
+and nine missed detections in $100$ trials, versus no false alarms and
+three missed detections with the learned update; AER drops from $40.975\%$
+to $0.075\%$, and the $600$-iteration limit rate (Limit) drops from $46\%$
+to $0\%$. Consistent with Proposition~\ref{prop:gaussian-activity-bias},
+overestimating $p_k$ for inactive devices retains their noisy estimates in
+\eqref{eq:mixture} and inflates $v_{\mathsf B}^{\rm post}$ in
+\eqref{eq:joint-average-variance}, feeding spurious inter-user interference
+back to the linear estimator and impeding convergence. Accurately
+suppressing inactive $p_k$ removes this feedback, lowering AER.
 
 \subsection{JADCE Performance}
 \label{sec:jadce-performance}
-Fig.~\ref{fig:cstmp-convergence} illustrates the NMSE convergence
-trajectories at $0$~dB, where GP-MP stabilizes in fewer iterations
-and achieves a lower steady-state NMSE than STMP.
+Fig.~\ref{fig:cstmp-convergence} shows the NMSE over the first $150$
+iterations at $0$~dB without early stopping. GP-MP exhibits smaller
+initial overshoot, stabilizes faster (about $25$ versus $70$ iterations
+for STMP), and reaches a lower steady-state NMSE. This stems from the
+low-SNR accuracy of its preconditioned denoiser (Fig.~\ref{fig:cstmp-denoising})
+during early high-interference iterations, the consistency between its
+mean and divergence-based variance in \eqref{eq:derivative-trace}, and the
+adaptive scaling $\kappa^{(i)}$ that adjusts the input variance toward the
+posterior expected residual power in \eqref{eq:query-variance-target}.
 
-Figure~\ref{fig:cstmp-snr} compares channel NMSE and AER over SNRs
-from $-4$ to $6$~dB. GP-MP achieves the lowest NMSE throughout this
-range, with an approximately $1.5$~dB advantage over STMP at $0$~dB.
-Its advantage over STMP decreases as SNR increases, whereas the gap
-to the sparse-recovery baselines widens. Off-grid SBL is the most
-accurate of the four sparse-recovery baselines, and GP-MP outperforms
-all three Off-grid SBL configurations.
+Figs.~\ref{fig:cstmp-snr}--\ref{fig:cstmp-activity} average over
+$1{,}000$ Monte Carlo trials per operating point. In
+Fig.~\ref{fig:cstmp-snr}, GP-MP achieves the lowest NMSE across
+$-4$ to $6$~dB (about $1.5$~dB below STMP at $0$~dB), with its margin
+over STMP narrowing at higher SNR while its advantage over the
+sparse-recovery baselines widens, reflecting the single-device denoising
+trends in Fig.~\ref{fig:cstmp-denoising}; GP-MP outperforms all three Off-grid
+SBL configurations. GP-MP also attains lower AER than STMP across all
+SNRs and surpasses all four sparse-recovery baselines at moderate and high
+SNR. With pilot-based phase estimation, GP-MP-EP increases NMSE by only
+$0.28$--$0.60$~dB over known-phase GP-MP with nearly identical AER.
 
-The AER also generally decreases with SNR. GP-MP has lower AER than
-STMP throughout this SNR range and outperforms the four sparse-recovery
-baselines at moderate and high SNR.
+In Fig.~\ref{fig:cstmp-pilots}, NMSE decreases as $Q$ increases from $8$
+to $24$ because additional frames improve the measurement ratio $Q/(KN)$
+and accumulate pilot energy on the same effective channel. With fixed
+energy per frame, GP-MP and GP-MP-EP reach $-12$~dB NMSE with $16$ frames
+versus $20$ for STMP ($20\%$ fewer), and outperform all baselines at every
+$Q$. Reducing $Q$ from $12$ to $8$ increases the NMSE of GP-MP by only
+$2.83$~dB (from $-11.62$ to $-8.79$~dB), while the NMSE of adapted STMP
+rises from $-4.72$ to about $33$~dB. In finite dimensions, the measurement
+matrix can affect how closely the effective noise at the denoiser input
+follows the assumed Gaussian model~\cite{cai2026}. This sensitivity may
+help explain the sharp degradation of adapted STMP. GP-MP achieves lower
+denoising NMSE than STMP at low input SNR (Fig.~\ref{fig:cstmp-denoising})
+and uses the posterior expected residual power in~\eqref{eq:query-variance-target}
+to adjust the denoiser input variance. Both features may contribute to its
+smaller NMSE increase with fewer pilot frames.
+GP-MP-EP remains within $0.29$--$0.49$~dB of GP-MP
+across all $Q$.
 
-With phases estimated from pilot observations, the NMSE of GP-MP-EP
-is $0.28$--$0.60$~dB higher than that of GP-MP, while the AER remains
-close to the known-phase result.
-
-With fixed energy per frame, GP-MP and GP-MP-EP reach the $-12$~dB
-NMSE target with $16$ pilot frames, compared with $20$ for STMP,
-corresponding to a $20\%$ reduction (Fig.~\ref{fig:cstmp-pilots}).
-Over the tested range from $Q=8$ to $24$, additional frames generally
-reduce NMSE, and both methods achieve lower NMSE than all baselines
-at each frame count.
-
-STMP exhibits severe degradation at low pilot counts: its NMSE is
-$34.70$~dB at $Q=8$ and $-4.78$~dB at $Q=12$, compared with
-$-8.88$~dB and $-11.61$~dB for GP-MP, respectively.
-The NMSE of GP-MP-EP is $0.30$--$0.41$~dB higher than that of
-GP-MP across these frame counts.
-
-Figure~\ref{fig:cstmp-users} compares NMSE as the number of candidate
-devices increases from $K=20$ to $100$. With the activity probability
-and pilot-frame count fixed, both the number of candidate channels and
-the expected number of active devices grow, leading to higher NMSE
-for all methods. GP-MP maintains the lowest NMSE, with a growing
-advantage over STMP at larger $K$.
-
-Figure~\ref{fig:cstmp-activity} shows NMSE for activity
-probabilities from $0.05$ to $0.25$. As the activity probability grows,
-the expected number of active devices increases and NMSE rises for
-all methods. GP-MP maintains the lowest NMSE and shows less degradation
-than STMP.
+In Fig.~\ref{fig:cstmp-users}, NMSE rises as $K$ increases from $20$ to
+$100$ because both the measurement ratio $Q/(KN)$ decreases and the
+expected active load $Kp$ grows. Similarly, increasing $p$ from $0.05$ to
+$0.25$ at fixed $K$ and $Q$ (Fig.~\ref{fig:cstmp-activity}) increases
+$Kp$ and residual interference without changing the dimensions of
+$\mathbf X$. Under these heavier interference loads, STMP degrades rapidly
+(approaching Off-grid SBL at $K=100$ and $p=0.25$), whereas GP-MP retains
+the lowest NMSE with a widening advantage via the same variance
+calibration and low-SNR stability. Across both sweeps, GP-MP-EP closely
+tracks GP-MP and outperforms known-phase STMP and all sparse-recovery
+baselines, confirming its phase-estimation robustness under heavier loads.
 
 \subsection{Comparison Across Channel Profiles}
-To examine performance under channel mismatch, we apply the networks
-trained on NTN-TDL-D to profiles A, B, and C without retraining.
-
-Figure~\ref{fig:cstmp-cross} shows that GP-MP and GP-MP-EP outperform
-all four sparse-recovery baselines throughout the tested SNR range
-on all three profiles. At $0$~dB, GP-MP achieves approximately
-$1.2$--$1.5$~dB lower NMSE than STMP. The GP-MP-EP curves closely
-follow those of GP-MP.
+In Fig.~\ref{fig:cstmp-cross}, the NTN-TDL-D-trained networks are tested
+on profiles A, B, and C without retraining. Despite differing in tap
+delays, powers, and fading distributions~\cite{3gpp38811}, all profiles
+share the UPA steering structure in \eqref{eq:upa} and AFDM path response
+in \eqref{eq:path-operator-system}, so the geometry- and chirp-induced
+spatial correlations and off-grid leakage patterns transfer across
+profiles. At $0$~dB, GP-MP lowers NMSE by about $1.5$~dB over STMP on the
+Rician line-of-sight profiles C and D (Fig.~\ref{fig:cstmp-snr} for D),
+and by about $1.2$~dB on the Rayleigh non-line-of-sight profiles A and B
+due to mild prior mismatch relative to NTN-TDL-D. Both GP-MP and STMP still avoid
+dictionary-mismatch error floors and outperform all sparse-recovery baselines at every
+SNR. GP-MP-EP remains close to GP-MP even on profiles A and B because each device's paths share the Doppler shift $\nu_k$ in
+\eqref{eq:physical-channel} with a delay spread ($30$--$50$~ns) much smaller
+than $T_s$, allowing the single-path pilot response in \eqref{eq:phase-atom} to
+capture $\beta_k$ accurately.

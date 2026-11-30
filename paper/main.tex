@@ -27,20 +27,17 @@
 \newcommand{\diag}{\operatorname{diag}}
 \newcommand{\logit}{\operatorname{logit}}
 \newcommand{\sigmoid}{\operatorname{sigmoid}}
-\newcommand{\clip}{\operatorname{clip}}
-\newcommand{\relu}{\operatorname{Re}}
-\newcommand{\imag}{\operatorname{Im}}
 \newcommand{\norm}[1]{\left\lVert#1\right\rVert}
 
 \title{Generative-Model-Aided Grant-Free Random\\
 Access for GNSS-Independent AFDM\\
 Satellite IoT Systems}
 % Author order and IEEE membership grades supplied by the author.
-\author{Bo~Wang,~\IEEEmembership{Student~Member,~IEEE,}
+\author{Bo~Wang,
 Wenpeng~Jing,~\IEEEmembership{Member,~IEEE,}
 Zhiqun~Hu,~\IEEEmembership{Member,~IEEE,}
-Changhao~Liu,~\IEEEmembership{Student~Member,~IEEE,}
-and~Shirui~Zuo,~\IEEEmembership{Student~Member,~IEEE}%
+Changhao~Liu,
+and~Shirui~Zuo%
 \thanks{B.~Wang, W.~Jing, Z.~Hu, C.~Liu, and S.~Zuo are with the
 Beijing Key Laboratory of Network System Architecture and Convergence,
 Beijing Laboratory of Advanced Information Networks, Beijing University of
@@ -52,27 +49,29 @@ Posts and Telecommunications, Beijing 100876, China (e-mails:
 \maketitle
 \begin{abstract}
 This paper investigates global navigation satellite system (GNSS)-independent
-grant-free random access in low Earth orbit (LEO) satellite Internet of Things
-(IoT) systems without device-side time and frequency precompensation. To
-handle large differential delays and Doppler shifts, we propose a multi-frame
-affine frequency division multiplexing (AFDM) transmission scheme. Since AFDM
-yields a compact effective-channel representation shared across frames,
-transmitting additional pilot frames provides more observations without
-increasing the number of unknown channel coefficients. Building on this
-scheme, we develop a message-passing receiver for joint activity detection
-and channel estimation (JADCE). To account for fractional delays and Doppler
-shifts that weaken effective-channel sparsity, the receiver's channel denoiser
-employs a score-based generative prior learned from AFDM effective-channel
-samples without imposing sparse or grid-aligned assumptions. Exploiting the
-analytical relationship between the posterior mean and variance, the same
-denoiser provides both estimates without requiring a separately trained
-variance model. Furthermore, channel estimates are combined with device
-activity probabilities obtained from a density-ratio estimator trained via
-binary classification, avoiding a Gaussian approximation when evaluating the
-activity likelihood ratio. Numerical results show that the proposed receiver outperforms the
-adapted score-based turbo message passing (STMP) baseline in both activity
-detection and channel estimation while requiring fewer pilot frames to achieve
-the same estimation accuracy.
+grant-free random access (GFRA) in low Earth orbit satellite Internet of Things
+systems. Without GNSS assistance, devices cannot perform accurate time and
+frequency precompensation, leaving large differential delays and Doppler shifts
+at the satellite. For conventional orthogonal frequency division multiplexing
+systems, these uncompensated effects induce severe inter-symbol and
+inter-carrier interference, degrading joint activity detection and channel
+estimation (JADCE). To address this challenge, a multi-frame affine frequency
+division multiplexing (AFDM) transmission scheme is proposed. Specifically,
+AFDM represents the doubly dispersive satellite channel in a compact manner.
+Moreover, under a quasi-static delay--Doppler channel across a block,
+consecutive frames differ only by Doppler-induced phase rotations, allowing
+multi-frame pilots to add observations without increasing unknown channel
+coefficients. Furthermore, a generative-prior message-passing (GP-MP) algorithm is developed
+for JADCE from these multi-frame pilot observations. For channel estimation, rather than imposing
+sparsity or fixed grids, GP-MP embeds a score-based denoiser learned from AFDM
+effective-channel samples into message passing to capture off-grid leakage from
+practical fractional delays and Doppler shifts. In addition, the denoiser's
+divergence directly provides the required posterior variance, avoiding the
+training and onboard storage overhead of a separate variance network. For
+activity detection, a binary classifier learns the active-versus-inactive log
+likelihood ratio to overcome the overestimation bias of Gaussian
+activity updates. Simulations demonstrate the effectiveness of the proposed
+multi-frame AFDM GP-MP scheme in activity detection and channel estimation.
 \end{abstract}
 \begin{IEEEkeywords}
 Affine frequency division multiplexing, grant-free
@@ -83,8 +82,8 @@ score-based generative models.
 \input{sections/01_introduction}
 
 \textit{Notation:} Bold lowercase and uppercase letters denote vectors and matrices, respectively. $\CN(\bm\mu,\bm\Sigma)$ denotes a proper complex Gaussian distribution \cite{neeser1993}.
-$\|\cdot\|_F$ denotes the Frobenius norm;
-$(\cdot)^{\mathsf H}$ and $\tr(\cdot)$ denote conjugate transpose and trace.
+$\|\cdot\|$ and $\|\cdot\|_F$ denote the Euclidean and Frobenius norms;
+$(\cdot)^{\mathsf T}$, $(\cdot)^{\mathsf H}$, and $\tr(\cdot)$ denote transpose, conjugate transpose, and trace.
 $\vect(\cdot)$ stacks matrix columns, and $\I_n$ is the $n\times n$ identity matrix.
 
 \input{sections/02_system_model}
@@ -93,13 +92,6 @@ $\vect(\cdot)$ stacks matrix columns, and $\I_n$ is the $n\times n$ identity mat
 \input{sections/05_overall_algorithm}
 \input{sections/06_simulation_results}
 \input{sections/07_conclusion}
-
-\ifdefined\FullManuscript
-\appendices
-\numberwithin{equation}{section}
-\input{sections/appendix_activity_sampling}
-\input{sections/appendix_evaluation_protocol}
-\fi
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
