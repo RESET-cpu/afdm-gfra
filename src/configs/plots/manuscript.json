@@ -144,7 +144,7 @@
       ],
       "size_inches": [
         3.5,
-        3.0
+        3
       ],
       "point_count": 54,
       "x": "snr_db",
@@ -170,7 +170,7 @@
           "color": "#ff0000",
           "marker": "s",
           "linestyle": "-",
-          "linewidth": 1.0,
+          "linewidth": 1,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
           "markerfacecolor": "white",
@@ -191,7 +191,7 @@
           "color": "#ff00ff",
           "marker": "o",
           "linestyle": "--",
-          "linewidth": 1.0,
+          "linewidth": 1,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
           "markerfacecolor": "white",
@@ -212,7 +212,7 @@
           "color": "#0000ff",
           "marker": "s",
           "linestyle": "--",
-          "linewidth": 1.0,
+          "linewidth": 1,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
           "markerfacecolor": "white",
@@ -361,7 +361,7 @@
         "gnn": "GNN-ASPL",
         "gamp": "GAMP-SBL",
         "somp": "SOMP",
-        "C_STMP_phase_frontend_marginal_20261104": "GP-MP-EP",
+        "C_STMP_phase_frontend_marginal_20261104": "GP-MP-PE",
         "offgrid_sbl_13": "Off-grid SBL (13)",
         "offgrid_sbl_25": "Off-grid SBL (25)"
       },
@@ -378,7 +378,7 @@
       ],
       "size_inches": [
         3.5,
-        2.65
+        2.42
       ],
       "point_count": 108,
       "x": "snr_db",
@@ -411,7 +411,7 @@
           "gnn": "GNN-ASPL",
           "gamp": "GAMP-SBL",
           "somp": "SOMP",
-          "C_STMP_phase_frontend_marginal_20261104": "GP-MP-EP",
+          "C_STMP_phase_frontend_marginal_20261104": "GP-MP-PE",
           "offgrid_sbl_13": "Off-grid SBL (13)",
           "offgrid_sbl_25": "Off-grid SBL (25)"
         },
@@ -621,8 +621,19 @@
     "pilot_frames": {
       "number": 7,
       "kind": "experiment",
-      "source": "result/pilot_frames/latest_20261109/SUMMARY.json",
-      "source_sha256": "33a15cab02bff837ebfd34f15ce09a8a2e437bace9198891ada9a8581eeb4e99",
+      "source": "results/figure_extension_1000_20261119/pilot_frames/SUMMARY.json",
+      "source_sha256": "16ac6dfff2fd352e134233871d35599128604fccc8ed71ed48398046a9305e62",
+      "methods": [
+        "GP_MP",
+        "GP_MP_EP",
+        "STMP",
+        "offgrid_sbl",
+        "offgrid13",
+        "offgrid25",
+        "gnn",
+        "gamp",
+        "somp"
+      ],
       "styles": {
         "GP_MP": {
           "color": "#ff0000",
@@ -717,7 +728,7 @@
       },
       "labels": {
         "GP_MP": "GP-MP",
-        "GP_MP_EP": "GP-MP-EP",
+        "GP_MP_EP": "GP-MP-PE",
         "STMP": "STMP",
         "offgrid_sbl": "Off-grid SBL (7)",
         "offgrid13": "Off-grid SBL (13)",
@@ -726,6 +737,41 @@
         "gamp": "GAMP-SBL",
         "somp": "SOMP"
       },
+      "size_inches": [
+        3.5,
+        2.42
+      ],
+      "point_count": 45,
+      "x": "frames",
+      "renderer": "saved_nmse",
+      "xlabel": "Number of pilot frames",
+      "ylim": [
+        -15,
+        0
+      ],
+      "yticks": [
+        -15,
+        -10,
+        -5,
+        0
+      ],
+      "legend_columns": 3,
+      "legend_style": {
+        "handlelength": 1.65,
+        "columnspacing": 0.55
+      },
+      "layout_inches": {
+        "left": 0.155,
+        "right": 0.965,
+        "bottom": 0.7665131293402777,
+        "top": 0.06499999999999999
+      }
+    },
+    "user_count": {
+      "number": 8,
+      "kind": "experiment",
+      "source": "results/figure_extension_1000_20261119/user_count/SUMMARY.json",
+      "source_sha256": "88ca04f8938b32e9ac9926de5cd533bc6bfdd9b464a24593f5b41fdfdc4e1196",
       "methods": [
         "GP_MP",
         "GP_MP_EP",
@@ -737,122 +783,170 @@
         "gamp",
         "somp"
       ],
+      "styles": {
+        "GP_MP": {
+          "color": "#ff0000",
+          "marker": "s",
+          "linestyle": "-",
+          "linewidth": 0.9,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "GP_MP_EP": {
+          "color": "#ff0000",
+          "marker": "^",
+          "linestyle": "--",
+          "linewidth": 0.9,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "STMP": {
+          "color": "#ff00ff",
+          "marker": "o",
+          "linestyle": "--",
+          "linewidth": 0.9,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "offgrid_sbl": {
+          "color": "#0000ff",
+          "marker": "s",
+          "linestyle": "--",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "offgrid13": {
+          "color": "#0000ff",
+          "marker": "o",
+          "linestyle": "-.",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "offgrid25": {
+          "color": "#0000ff",
+          "marker": "v",
+          "linestyle": ":",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "gnn": {
+          "color": "#00a0a0",
+          "marker": "^",
+          "linestyle": "-.",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "gamp": {
+          "color": "#2e8b57",
+          "marker": "D",
+          "linestyle": ":",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "somp": {
+          "color": "#123d2a",
+          "marker": "x",
+          "linestyle": "--",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        }
+      },
+      "labels": {
+        "GP_MP": "GP-MP",
+        "GP_MP_EP": "GP-MP-PE",
+        "STMP": "STMP",
+        "offgrid_sbl": "Off-grid SBL (7)",
+        "offgrid13": "Off-grid SBL (13)",
+        "offgrid25": "Off-grid SBL (25)",
+        "gnn": "GNN-ASPL",
+        "gamp": "GAMP-SBL",
+        "somp": "SOMP"
+      },
       "size_inches": [
         3.5,
-        2.65
+        2.42
       ],
       "point_count": 45,
-      "x": "frames",
+      "x": "users",
+      "renderer": "saved_nmse",
+      "xlabel": "Number of candidate devices",
+      "ylim": [
+        -15,
+        0
+      ],
+      "yticks": [
+        -15,
+        -10,
+        -5,
+        0
+      ],
+      "legend_columns": 3,
       "legend_style": {
         "handlelength": 1.65,
         "columnspacing": 0.55
       },
-      "metrics": [
-        "nmse_db"
-      ],
-      "status": "Adopted 2026-11-09; 500 paired scenes per point; see result/pilot_frames/latest_20261109/ADOPTION.json."
-    },
-    "user_count": {
-      "number": 8,
-      "kind": "experiment",
-      "source": "result/user_count/figures/redraw_beta01_500_20261028/PLOT_DATA.json",
-      "source_sha256": "63ad4bcb9ac14bbc09a5d558cedb81fc6c154fa8836d15bed5e4dae14e69b3cf",
-      "styles": {
-        "C_STMP": {
-          "color": "#ff0000",
-          "marker": "s",
-          "linestyle": "-",
-          "linewidth": 0.9,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        },
-        "STMP": {
-          "color": "#ff00ff",
-          "marker": "o",
-          "linestyle": "--",
-          "linewidth": 0.9,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        },
-        "offgrid_sbl": {
-          "color": "#0000ff",
-          "marker": "s",
-          "linestyle": "--",
-          "linewidth": 0.65,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        },
-        "gnn": {
-          "color": "#00a0a0",
-          "marker": "^",
-          "linestyle": "-.",
-          "linewidth": 0.65,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        },
-        "gamp": {
-          "color": "#2e8b57",
-          "marker": "D",
-          "linestyle": ":",
-          "linewidth": 0.65,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        },
-        "somp": {
-          "color": "#123d2a",
-          "marker": "x",
-          "linestyle": "--",
-          "linewidth": 0.65,
-          "markersize": 3.5,
-          "markeredgewidth": 0.7,
-          "markerfacecolor": "white",
-          "clip_on": false
-        }
-      },
-      "labels": {
-        "C_STMP": "GP-MP",
-        "STMP": "STMP",
-        "offgrid_sbl": "Off-grid SBL",
-        "gnn": "GNN-ASPL",
-        "gamp": "GAMP-SBL",
-        "somp": "SOMP"
-      },
-      "methods": [
-        "C_STMP",
-        "STMP",
-        "offgrid_sbl",
-        "gnn",
-        "gamp",
-        "somp"
-      ],
-      "size_inches": [
-        3.5,
-        2.65
-      ],
-      "point_count": 30,
-      "x": "users",
-      "status": "Existing accepted display; C1 final-result decision remains pending; see REVIEW_DECISIONS.md."
+      "layout_inches": {
+        "left": 0.155,
+        "right": 0.965,
+        "bottom": 0.7665131293402777,
+        "top": 0.06499999999999999
+      }
     },
     "activity_probability": {
       "number": 9,
       "kind": "experiment",
-      "source": "result/activity_probability/figures/stmp_c_stmp_500_20261026/PLOT_DATA.json",
-      "source_sha256": "f5a931bf2f8e80332c786a308b2dbda05e1e5f6541f54b95a9e52169752f6373",
+      "source": "results/figure_extension_1000_20261119/activity_probability/SUMMARY.json",
+      "source_sha256": "dd7c280be5dcba5299156d7b139bf07a9514cabb2c98e00dd181e631e084c311",
+      "methods": [
+        "GP_MP",
+        "GP_MP_EP",
+        "STMP",
+        "offgrid_sbl",
+        "offgrid13",
+        "offgrid25",
+        "gnn",
+        "gamp",
+        "somp"
+      ],
       "styles": {
-        "C_STMP": {
+        "GP_MP": {
           "color": "#ff0000",
           "marker": "s",
           "linestyle": "-",
+          "linewidth": 0.9,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "GP_MP_EP": {
+          "color": "#ff0000",
+          "marker": "^",
+          "linestyle": "--",
           "linewidth": 0.9,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
@@ -873,6 +967,26 @@
           "color": "#0000ff",
           "marker": "s",
           "linestyle": "--",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "offgrid13": {
+          "color": "#0000ff",
+          "marker": "o",
+          "linestyle": "-.",
+          "linewidth": 0.65,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "offgrid25": {
+          "color": "#0000ff",
+          "marker": "v",
+          "linestyle": ":",
           "linewidth": 0.65,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
@@ -911,38 +1025,75 @@
         }
       },
       "labels": {
-        "C_STMP": "GP-MP",
+        "GP_MP": "GP-MP",
+        "GP_MP_EP": "GP-MP-PE",
         "STMP": "STMP",
-        "offgrid_sbl": "Off-grid SBL",
+        "offgrid_sbl": "Off-grid SBL (7)",
+        "offgrid13": "Off-grid SBL (13)",
+        "offgrid25": "Off-grid SBL (25)",
         "gnn": "GNN-ASPL",
         "gamp": "GAMP-SBL",
         "somp": "SOMP"
       },
-      "methods": [
-        "C_STMP",
-        "STMP",
-        "offgrid_sbl",
-        "gnn",
-        "gamp",
-        "somp"
-      ],
       "size_inches": [
         3.5,
-        2.65
+        2.42
       ],
-      "point_count": 30,
-      "x": "activity_probability"
+      "point_count": 45,
+      "x": "activity_probability",
+      "renderer": "saved_nmse",
+      "xlabel": "Activity probability",
+      "ylim": [
+        -15,
+        0
+      ],
+      "yticks": [
+        -15,
+        -10,
+        -5,
+        0
+      ],
+      "legend_columns": 3,
+      "legend_style": {
+        "handlelength": 1.65,
+        "columnspacing": 0.55
+      },
+      "layout_inches": {
+        "left": 0.155,
+        "right": 0.965,
+        "bottom": 0.7665131293402777,
+        "top": 0.06499999999999999
+      }
     },
     "cross_channel": {
       "number": 10,
       "kind": "experiment",
-      "source": "result/cross_channel/figures/full_500_paper_20261028/PLOT_DATA.json",
-      "source_sha256": "3ae6c6ac2f66b48b2f8a9d58e42ff8f962610de9772828b117641b4f328b431a",
+      "source": "results/cross_channel/figures/white_known_ep_500/PLOT_DATA.json",
+      "source_sha256": "65308385e40af47a7c2e093e59695015a25153ad0543919d29f2986eb7023b97",
+      "methods": [
+        "GP_MP",
+        "GP_MP_EP",
+        "STMP",
+        "offgrid_sbl",
+        "gnn",
+        "gamp",
+        "somp"
+      ],
       "styles": {
-        "C_STMP": {
+        "GP_MP": {
           "color": "#ff0000",
           "marker": "s",
           "linestyle": "-",
+          "linewidth": 0.9,
+          "markersize": 3.5,
+          "markeredgewidth": 0.7,
+          "markerfacecolor": "white",
+          "clip_on": false
+        },
+        "GP_MP_EP": {
+          "color": "#ff0000",
+          "marker": "^",
+          "linestyle": "--",
           "linewidth": 0.9,
           "markersize": 3.5,
           "markeredgewidth": 0.7,
@@ -1001,33 +1152,50 @@
         }
       },
       "labels": {
-        "C_STMP": "GP-MP",
+        "GP_MP": "GP-MP",
+        "GP_MP_EP": "GP-MP-PE",
         "STMP": "STMP",
         "offgrid_sbl": "Off-grid SBL",
         "gnn": "GNN-ASPL",
         "gamp": "GAMP-SBL",
         "somp": "SOMP"
       },
-      "methods": [
-        "C_STMP",
-        "STMP",
-        "offgrid_sbl",
-        "gnn",
-        "gamp",
-        "somp"
-      ],
       "size_inches": [
-        7.0,
-        2.6
+        7,
+        2.38
       ],
-      "point_count": 144,
+      "point_count": 126,
       "x": "snr_db",
+      "renderer": "saved_nmse",
+      "xlabel": "SNR (dB)",
+      "ylim": [
+        -20,
+        0
+      ],
+      "yticks": [
+        -20,
+        -15,
+        -10,
+        -5,
+        0
+      ],
       "panel_order": [
         "A",
         "B",
-        "C",
-        "D"
-      ]
+        "C"
+      ],
+      "legend_columns": 7,
+      "legend_style": {
+        "handlelength": 1.6,
+        "columnspacing": 0.6
+      },
+      "layout_inches": {
+        "left": 0.075,
+        "right": 0.985,
+        "bottom": 0.5035,
+        "top": 0.318,
+        "wspace": 0.34
+      }
     }
   },
   "method_sources": {

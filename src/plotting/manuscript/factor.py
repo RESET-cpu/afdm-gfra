@@ -68,7 +68,7 @@ def factor():
             node(p,LATENT_X,yy,ACTIVITY)
             node(p,PRIOR_X,yy,square=True)
             l.text(LATENT_X,yy-7,rf'$\mathbf{{H}}_{k}$' if is_h else rf'$\alpha_{k}$',7.1)
-            l.text(237,yy-7,rf'$q_{{\rm tr}}(\mathbf{{H}}_{k})$' if is_h else rf'$p(\alpha_{k})$',6.8)
+            l.text(237,yy-7,rf'$p(\mathbf{{H}}_{k})$' if is_h else rf'$p(\alpha_{k})$',6.8)
     for x in [OBS_X,BLOCK_X,CONSTRAINT_X]:l.text(x,92,r'$\vdots$',7.1)
     for x in [LATENT_X,PRIOR_X]:
         l.text(x,54,r'$\vdots$',6.8)

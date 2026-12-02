@@ -85,8 +85,39 @@ def dual(name, raw, cfg):
     return fig,curves
 
 
+def saved_nmse(name, raw, cfg):
+    """Retain the approved 1000-scene sweep and A/B/C cross-channel layouts."""
+    width, height = cfg['size_inches']
+    channels = cfg.get('panel_order', [None])
+    fig, axes = plt.subplots(1, len(channels), figsize=(width, height), squeeze=False)
+    layout = cfg['layout_inches']
+    fig.subplots_adjust(left=layout['left'], right=layout['right'],
+                        bottom=layout['bottom']/height, top=1-layout['top']/height,
+                        wspace=layout.get('wspace', .2))
+    curves = []
+    for i, (ax, channel) in enumerate(zip(axes[0], channels)):
+        selected = add_curves(ax, raw, cfg, channel)
+        curves.extend(selected)
+        axis_style(ax, cfg['xlabel'], [x for c in selected for x in c['x']])
+        ax.set_ylim(cfg['ylim'])
+        ax.set_yticks(cfg['yticks'])
+        if channel is not None:
+            ax.set_title('NTN-TDL-'+channel, pad=5)
+            if i:
+                ax.set_ylabel('')
+        for line in ax.lines:
+            line.set_clip_on(True)
+            line.set_clip_path(ax.patch)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc='lower center',
+               bbox_to_anchor=(.5, .008), ncol=cfg['legend_columns'], borderaxespad=0,
+               **dict(LEGEND, **cfg['legend_style']))
+    return fig, curves
+
+
 def draw(name,raw,cfg):
     configure()
+    if cfg.get('renderer') == 'saved_nmse':
+        return saved_nmse(name, raw, cfg)
     if name in ('snr_comparison','pilot_frames'):
         return dual(name,raw,cfg)
     if name=='cross_channel':
