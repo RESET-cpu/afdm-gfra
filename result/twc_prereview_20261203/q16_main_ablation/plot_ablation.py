@@ -10,16 +10,17 @@ import numpy as np
 from plotting.manuscript.experiments import configure, axis_style, LEGEND, validate
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle, ConnectionPatch
 import fitz
 
 RED = '#ff0000'
-YELLOW = '#e0ad00'
+ORANGE = '#ef9700'
 STYLES = [
     ('q16', 'GP_full', 'GP-MP', RED, '-', 1.15, '', None),
     ('q16', 'GP_var_second', '2nd-order', RED, '--', 1., '///', None),
     ('q16', 'GP_gaussian', 'Gaussian', RED, ':', 1., '...', None),
-    ('q8', 'GP_full', 'GP-MP', YELLOW, '-', 1.15, '', None),
-    ('q8', 'GP_no_kappa', r'$\kappa$ off', YELLOW, '-.', 1., '///', None),
+    ('q8', 'GP_full', 'GP-MP', ORANGE, '-', 1.15, '', None),
+    ('q8', 'GP_no_kappa', r'$\kappa$ off', ORANGE, '-.', 1., '///', None),
 ]
 
 
@@ -72,16 +73,17 @@ def draw(data, source_sha):
     bar_ax.set_xlim(-.7,5.2)
     bar_ax.set_ylim(0,50); bar_ax.set_yticks(list(range(0,51,10)))
     bar_ax.set_xticks([1,4], [r'$Q=16$',r'$Q=8$'])
+    bar_ax.tick_params(axis='x', which='both', top=False, bottom=False, labelbottom=True)
     bar_ax.axvline(2.75, color='#b9b9b9', linewidth=.45, linestyle=':', zorder=0)
 
     # Zoom the first two Q16 bars only, without hiding any main-panel bar.
     inset = bar_ax.inset_axes([.115, .36, .26, .36])
     inset.set_facecolor('white')
     inset.set_xlim(-.65,1.65); inset.set_ylim(0,.12)
-    inset.set_xticks([0,1], ['1','2'])
+    inset.set_xticks([])
     inset.set_yticks([0,.05,.1], ['0','.05','.1'])
     inset.tick_params(direction='in', length=2, width=.45, pad=1, labelsize=6)
-    inset.set_title('First two', fontsize=6.5, pad=2)
+    inset.set_title('Zoom', fontsize=6.5, pad=2)
     inset.grid(axis='y', color='#b9b9b9', alpha=.65, linewidth=.35)
     inset.set_axisbelow(True)
     inset_values = [groups['q16'][m]['aer_150_pct'] for m in ['GP_full','GP_var_second']]
@@ -91,6 +93,19 @@ def draw(data, source_sha):
         inset.annotate('0' if value == 0 else f'{value:.3f}', (j,value), xytext=(0,1.5),
                        textcoords='offset points', ha='center', va='bottom', fontsize=6, zorder=8)
     for spine in inset.spines.values(): spine.set_linewidth(.5)
+
+    # Identify the two bars (including their labels), then connect to the zoom.
+    # This is a group highlight; the inset's own y axis specifies its numeric range.
+    selection = Rectangle((-.43,0),1.86,5.2,fill=False,edgecolor='#777777',
+                          linewidth=.55,linestyle=(0,(2,1.5)),zorder=4)
+    bar_ax.add_patch(selection)
+    connectors = []
+    for source_x, inset_x in [(-.43,0),(1.43,1)]:
+        connector = ConnectionPatch(xyA=(source_x,5.2),coordsA=bar_ax.transData,
+            xyB=(inset_x,0),coordsB=inset.transAxes,color='#777777',linewidth=.55,
+            clip_on=False,zorder=4)
+        fig.add_artist(connector)
+        connectors.append(connector)
 
     # Matplotlib fills legend columns first: arrange an explicit 2 x 4 table.
     empty = Line2D([], [], color='none', linestyle='none')
@@ -123,12 +138,15 @@ def draw(data, source_sha):
         panel_bounds_points_from_bottom=[[24.5545,panel_bottom,panel_width,panel_height],
                                         [152.7145,panel_bottom,panel_width,panel_height]],
         layout_reference='paper/figures/snr_comparison.pdf', panels=2, curves=5, bars=bars,
-        group_colors=dict(Q16=RED,Q8=YELLOW),
+        group_colors=dict(Q16=RED,Q8=ORANGE),
         legend_rows=[['Q=16','GP-MP','2nd-order','Gaussian'],['Q=8','GP-MP','kappa off','']],
         annotation_fontsize=6.5, annotation_rotation=0, main_bar_labels=[t.get_text() for t in value_labels],
         bar_labels_above_tops_and_unobscured=True,
         inset=dict(first_two_q16_bars=True,values_pct=inset_values,ylim_pct=[0,.12],
-                   title='First two',bar_indices=[1,2],fontsize=6,main_bars_unobscured=True),
+                   title='Zoom',bar_indices=[1,2],fontsize=6,main_bars_unobscured=True,
+                   group_highlight_x=[-.43,1.43],group_highlight_y=[0,5.2],connectors=2,
+                   group_highlight_is_bar_identifier_not_numeric_zoom_extent=True),
+        categorical_x_tick_marks=False,q_group_labels_retained=True,inset_x_ticks=False,
         vector_paths=len(page.get_drawings()), raster_images=0, embedded_fonts=[f[3] for f in fonts],
         axes_fontsize=8.5, legend_fontsize=8, nmse_ylim=[-15,30], aer_ylim=[0,50],
         nmse_points=sum(len(c['x']) for c in visible), labels_and_legend_within_canvas=True,
