@@ -1,0 +1,48 @@
+{
+  "scope": "Final Q16-only protocol; no extra minimum iteration floor; common tolerance 5e-4",
+  "effective_ep_differences": {
+    "damping": {
+      "GP_MP": 0.4,
+      "STMP": 0.2
+    }
+  },
+  "verified_equal": [
+    "scale",
+    "batch_size",
+    "conditional_variance_floor_checkpoint_normalized",
+    "decision_threshold",
+    "site_damping",
+    "initialization",
+    "prior_definition_sha256",
+    "all ep fields except damping"
+  ],
+  "ablation_interpretation": {
+    "A_B": "adapt flag only, same GP network/classifier and controls",
+    "C_D": "adapt flag only, same STMP first/classifier and controls",
+    "D_E": "variance estimator; same first/classifier and controls",
+    "A_C": "different denoiser plus its matched classifier and damping; not an isolated EDM-preconditioning effect"
+  },
+  "adaptive_stopping": "adapt=True also checks posterior residual variance update; retained because the additional state must stabilize",
+  "baseline_budget": "all three Off-grid SBL settings reached 120 in 100/100 scenes; report budget-limited, not converged; GNN fixed depth 10",
+  "noise": "same estimate_spatial_noise frontend; preserve GAMP/Off-grid internal Gamma MAP updates",
+  "phase": "known operator supplied except GP_MP_PE; accuracy comparisons must label this information difference",
+  "timing": {
+    "old_GP_first20_seconds_per_iteration": 0.12949877699999993,
+    "old_GP_last20_seconds_per_iteration": 0.11201714166666665,
+    "relative_drop_percent": 13.49945979283903,
+    "interpretation": "Observed temporal variation; cause not isolated. Sequential method timing is implementation/hardware specific, not intrinsic algorithmic complexity.",
+    "final_temporal_audit": "TIMING_AUDIT.json; written by validate_final.py after all runs complete"
+  },
+  "rerun": {
+    "new_gpu_cases": 800,
+    "reused_cpu_cases": 600,
+    "additional_full_rerun_required_by_this_audit": false
+  },
+  "code_evidence": [
+    "src/receiver/stmp/iterations.py:168",
+    "src/receiver/gp_mp/iterations.py",
+    "src/receiver/stmp/denoiser.py",
+    "src/configs/final/baseline_noise.json",
+    "normal_stopping/PROTOCOL_COMMON_TOLERANCE.json"
+  ]
+}
