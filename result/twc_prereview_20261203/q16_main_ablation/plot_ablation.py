@@ -9,14 +9,17 @@ sys.path.insert(0, str(ROOT/'src'))
 import numpy as np
 from plotting.manuscript.experiments import configure, axis_style, LEGEND, validate
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import fitz
 
+RED = '#ff0000'
+YELLOW = '#e0ad00'
 STYLES = [
-    ('q16', 'GP_full', r'GP-MP, $Q=16$', '#ff0000', '-', 1.15, '', None),
-    ('q16', 'GP_var_second', r'1st+2nd, $Q=16$', '#ff00ff', '--', 1., '///', None),
-    ('q16', 'GP_gaussian', r'Gaussian, $Q=16$', '#0000ff', '-', 1., '...', None),
-    ('q8', 'GP_full', r'GP-MP, $Q=8$', '#ff0000', '--', 1.0, 'xx', 'o'),
-    ('q8', 'GP_no_kappa', r'GP-MP w/o $\kappa$, $Q=8$', '#e66101', '-.', 1., '///', None),
+    ('q16', 'GP_full', 'GP-MP', RED, '-', 1.15, '', None),
+    ('q16', 'GP_var_second', '2nd-order', RED, '--', 1., '///', None),
+    ('q16', 'GP_gaussian', 'Gaussian', RED, ':', 1., '...', None),
+    ('q8', 'GP_full', 'GP-MP', YELLOW, '-', 1.15, '', None),
+    ('q8', 'GP_no_kappa', r'$\kappa$ off', YELLOW, '-.', 1., '///', None),
 ]
 
 
@@ -33,6 +36,7 @@ def draw(data, source_sha):
     groups = dict(q16=data['curves'], q8=data['q8_kappa']['curves'])
     bar_positions = [0,1,2,3.5,4.5]
     bars = []
+    bar_artists, value_labels = [], []
     for j, (group, method, label, color, ls, lw, hatch, marker) in enumerate(STYLES):
         c = groups[group][method]
         x = np.arange(1,151)
@@ -46,15 +50,17 @@ def draw(data, source_sha):
         value = c['aer_150_pct']
         bx = bar_positions[j]
         if value is None:
-            bar_ax.text(bx, 2, 'N/A', rotation=90, ha='center', va='bottom', fontsize=8)
+            bar_ax.text(bx, 2, 'N/A', ha='center', va='bottom', fontsize=6.5)
             bars.append(dict(group=group, method=method, aer_pct=None, failures=c['failed']))
             continue
         assert 0 <= value <= 50
-        bar_ax.bar(bx, value, width=.62, color=plt.matplotlib.colors.to_rgba(color,.15),
-                   edgecolor=color, linewidth=.7, hatch=hatch, clip_on=True)
-        # Vertical exact labels remain readable on five narrow bars, including observed zeros.
-        bar_ax.text(bx, value-1.3 if value>20 else value+1.3, f'{value:.3f}', rotation=90,
-                    ha='center', va='top' if value>20 else 'bottom', fontsize=8)
+        artist = bar_ax.bar(bx, value, width=.62, color=plt.matplotlib.colors.to_rgba(color,.15),
+                   edgecolor=color, linewidth=.7, hatch=hatch, clip_on=True)[0]
+        bar_artists.append(artist)
+        # Short horizontal values above the actual bar tops, including observed zero.
+        label = '0' if value == 0 else (f'{value:.2f}' if value < 1 else f'{value:.1f}')
+        value_labels.append(bar_ax.annotate(label, (bx, value), xytext=(0,2),
+                    textcoords='offset points', ha='center', va='bottom', fontsize=6.5, zorder=8))
         bars.append(dict(group=group, method=method, aer_pct=value))
     axis_style(ax, '(a) Receiver iteration', [1,25,50,75,100,125,150])
     ax.set_xlim(1,150); ax.set_ylim(-15,30); ax.set_yticks(list(range(-15,31,5)))
@@ -67,10 +73,41 @@ def draw(data, source_sha):
     bar_ax.set_ylim(0,50); bar_ax.set_yticks(list(range(0,51,10)))
     bar_ax.set_xticks([1,4], [r'$Q=16$',r'$Q=8$'])
     bar_ax.axvline(2.75, color='#b9b9b9', linewidth=.45, linestyle=':', zorder=0)
-    legend = fig.legend(*ax.get_legend_handles_labels(), loc='lower center', bbox_to_anchor=(.5,.008),
-                        ncol=3, borderaxespad=0, **dict(LEGEND, handlelength=1.65, columnspacing=.55))
+
+    # Zoom the first two Q16 bars only, without hiding any main-panel bar.
+    inset = bar_ax.inset_axes([.115, .36, .26, .36])
+    inset.set_facecolor('white')
+    inset.set_xlim(-.65,1.65); inset.set_ylim(0,.12)
+    inset.set_xticks([0,1], ['1','2'])
+    inset.set_yticks([0,.05,.1], ['0','.05','.1'])
+    inset.tick_params(direction='in', length=2, width=.45, pad=1, labelsize=6)
+    inset.set_title('First two', fontsize=6.5, pad=2)
+    inset.grid(axis='y', color='#b9b9b9', alpha=.65, linewidth=.35)
+    inset.set_axisbelow(True)
+    inset_values = [groups['q16'][m]['aer_150_pct'] for m in ['GP_full','GP_var_second']]
+    for j, value in enumerate(inset_values):
+        inset.bar(j, value, width=.55, color=plt.matplotlib.colors.to_rgba(RED,.15),
+                  edgecolor=RED, linewidth=.6, hatch=STYLES[j][6])
+        inset.annotate('0' if value == 0 else f'{value:.3f}', (j,value), xytext=(0,1.5),
+                       textcoords='offset points', ha='center', va='bottom', fontsize=6, zorder=8)
+    for spine in inset.spines.values(): spine.set_linewidth(.5)
+
+    # Matplotlib fills legend columns first: arrange an explicit 2 x 4 table.
+    empty = Line2D([], [], color='none', linestyle='none')
+    handles = [empty,empty,ax.lines[0],ax.lines[3],ax.lines[1],ax.lines[4],ax.lines[2],empty]
+    labels = [r'$Q=16$',r'$Q=8$','GP-MP','GP-MP','2nd-order',r'$\kappa$ off','Gaussian','']
+    legend = fig.legend(handles, labels, loc='lower center', bbox_to_anchor=(.5,.008),
+                        ncol=4, borderaxespad=0, **dict(LEGEND, handlelength=1.45, columnspacing=.6))
     legend.get_frame().set_linewidth(.45)
     validate(fig, visible, dict(point_count=sum(len(c['x']) for c in visible)))
+    renderer = fig.canvas.get_renderer()
+    label_boxes = [t.get_window_extent(renderer) for t in value_labels]
+    for i, box in enumerate(label_boxes):
+        assert not any(box.overlaps(other) for other in label_boxes[i+1:]), 'Overlapping value labels'
+        assert not any(box.overlaps(b.get_window_extent(renderer)) for b in bar_artists), 'Value label overlaps bar'
+        assert not box.overlaps(inset.get_window_extent(renderer)), 'Value label hidden by inset'
+    assert not any(inset.get_window_extent(renderer).overlaps(b.get_window_extent(renderer))
+                   for b in bar_artists if b.get_height() > 0), 'Inset hides a main bar'
     assert plt.rcParams['pdf.fonttype'] == 42 and all(l.get_clip_on() for l in ax.lines)
     name = 'ablation_combined'
     pdf = OUT/(name+'.pdf')
@@ -86,6 +123,12 @@ def draw(data, source_sha):
         panel_bounds_points_from_bottom=[[24.5545,panel_bottom,panel_width,panel_height],
                                         [152.7145,panel_bottom,panel_width,panel_height]],
         layout_reference='paper/figures/snr_comparison.pdf', panels=2, curves=5, bars=bars,
+        group_colors=dict(Q16=RED,Q8=YELLOW),
+        legend_rows=[['Q=16','GP-MP','2nd-order','Gaussian'],['Q=8','GP-MP','kappa off','']],
+        annotation_fontsize=6.5, annotation_rotation=0, main_bar_labels=[t.get_text() for t in value_labels],
+        bar_labels_above_tops_and_unobscured=True,
+        inset=dict(first_two_q16_bars=True,values_pct=inset_values,ylim_pct=[0,.12],
+                   title='First two',bar_indices=[1,2],fontsize=6,main_bars_unobscured=True),
         vector_paths=len(page.get_drawings()), raster_images=0, embedded_fonts=[f[3] for f in fonts],
         axes_fontsize=8.5, legend_fontsize=8, nmse_ylim=[-15,30], aer_ylim=[0,50],
         nmse_points=sum(len(c['x']) for c in visible), labels_and_legend_within_canvas=True,
