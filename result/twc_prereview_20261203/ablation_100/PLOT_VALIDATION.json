@@ -1,0 +1,146 @@
+[
+  {
+    "status": "PASSED",
+    "file": "ablation_combined.pdf",
+    "size_inches": [
+      3.5,
+      2.42
+    ],
+    "panel_bounds_points_from_bottom": [
+      [
+        24.5545,
+        55.1889,
+        96.4055,
+        114.3711
+      ],
+      [
+        152.7145,
+        55.1889,
+        96.4055,
+        114.3711
+      ]
+    ],
+    "layout_reference": "paper/figures/snr_comparison.pdf",
+    "panels": 2,
+    "curves": 5,
+    "bars": [
+      {
+        "group": "q16",
+        "method": "GP_full",
+        "aer_pct": 0.075
+      },
+      {
+        "group": "q16",
+        "method": "GP_var_second",
+        "aer_pct": 0.1
+      },
+      {
+        "group": "q16",
+        "method": "GP_gaussian",
+        "aer_pct": 41.025
+      },
+      {
+        "group": "q8",
+        "method": "GP_full",
+        "aer_pct": 0.475
+      },
+      {
+        "group": "q8",
+        "method": "GP_no_kappa",
+        "aer_pct": 40.075
+      }
+    ],
+    "group_colors": {
+      "Q16": "#ff0000",
+      "Q8": "#ef9700"
+    },
+    "legend_rows": [
+      [
+        "Q=16",
+        "GP-MP",
+        "2nd-order",
+        "Gaussian"
+      ],
+      [
+        "Q=8",
+        "GP-MP",
+        "kappa off",
+        ""
+      ]
+    ],
+    "annotation_fontsize": 6.5,
+    "annotation_rotation": 0,
+    "main_bar_labels": [
+      "0.08",
+      "0.10",
+      "41.0",
+      "0.48",
+      "40.1"
+    ],
+    "bar_labels_above_tops_and_unobscured": true,
+    "inset": {
+      "first_two_q16_bars": true,
+      "values_pct": [
+        0.075,
+        0.1
+      ],
+      "ylim_pct": [
+        0,
+        0.15
+      ],
+      "title": null,
+      "bar_indices": [
+        1,
+        2
+      ],
+      "fontsize": 6,
+      "main_bars_unobscured": true,
+      "group_highlight_x": [
+        -0.43,
+        1.43
+      ],
+      "group_highlight_y": [
+        0,
+        5.2
+      ],
+      "connectors": 2,
+      "group_highlight_is_bar_identifier_not_numeric_zoom_extent": true
+    },
+    "categorical_x_tick_marks": false,
+    "q_group_labels_retained": true,
+    "inset_x_ticks": false,
+    "nmse_x_ticks": [
+      1,
+      50,
+      100,
+      150
+    ],
+    "nmse_y_ticks": [
+      -15,
+      0,
+      15,
+      30
+    ],
+    "vector_paths": 98,
+    "raster_images": 0,
+    "embedded_fonts": [
+      "CHPDRG+TimesNewRomanPSMT",
+      "NVXXHO+STIXGeneral-Regular",
+      "BMYGBP+STIXGeneral-Italic"
+    ],
+    "axes_fontsize": 8.5,
+    "legend_fontsize": 8,
+    "nmse_ylim": [
+      -15,
+      30
+    ],
+    "aer_ylim": [
+      0,
+      50
+    ],
+    "nmse_points": 750,
+    "labels_and_legend_within_canvas": true,
+    "pdf_sha256": "7495d77aebd43bf66790d8bd7359563ab7cb435c132203d94007657dd8339ae4",
+    "source_summary_sha256": "407cb14f3c1753f2e2001328d5f0f50bbe798f04d3a6118a72e36c8a6b5307c4"
+  }
+]
