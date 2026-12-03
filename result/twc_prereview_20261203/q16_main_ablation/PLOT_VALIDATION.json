@@ -1,0 +1,76 @@
+[
+  {
+    "status": "PASSED",
+    "file": "ablation_combined.pdf",
+    "size_inches": [
+      3.5,
+      2.42
+    ],
+    "panel_bounds_points_from_bottom": [
+      [
+        24.5545,
+        55.1889,
+        96.4055,
+        114.3711
+      ],
+      [
+        152.7145,
+        55.1889,
+        96.4055,
+        114.3711
+      ]
+    ],
+    "layout_reference": "paper/figures/snr_comparison.pdf",
+    "panels": 2,
+    "curves": 5,
+    "bars": [
+      {
+        "group": "q16",
+        "method": "GP_full",
+        "aer_pct": 0.0
+      },
+      {
+        "group": "q16",
+        "method": "GP_var_second",
+        "aer_pct": 0.08333333333333333
+      },
+      {
+        "group": "q16",
+        "method": "GP_gaussian",
+        "aer_pct": 40.416666666666664
+      },
+      {
+        "group": "q8",
+        "method": "GP_full",
+        "aer_pct": 0.5833333333333334
+      },
+      {
+        "group": "q8",
+        "method": "GP_no_kappa",
+        "aer_pct": 44.333333333333336
+      }
+    ],
+    "vector_paths": 119,
+    "raster_images": 0,
+    "embedded_fonts": [
+      "BPOYCW+TimesNewRomanPSMT",
+      "NVXXHO+STIXGeneral-Regular",
+      "BMYGBP+STIXGeneral-Italic"
+    ],
+    "axes_fontsize": 8.5,
+    "legend_fontsize": 8,
+    "nmse_ylim": [
+      -15,
+      30
+    ],
+    "aer_ylim": [
+      0,
+      50
+    ],
+    "nmse_points": 750,
+    "labels_and_legend_within_canvas": true,
+    "pdf_sha256": "dd1fd001201f555bcac8c08eb264f6532413a36cb01dfe6c8710b60df7c4f30f",
+    "source_summary_sha256": "71c988ea9da88214b214386eb8c1173867c5e383833eab46cea99dd6b0fcaa0c",
+    "visual_review": "PASSED: inspected the combined 600 dpi render; five curves, five grouped bars, two-row legend, no clipped/overlapping labels."
+  }
+]
