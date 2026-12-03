@@ -1,0 +1,229 @@
+\section{Learning Channel Denoising and Activity Detection}
+\label{sec:learning}
+
+In Section~\ref{sec:joint-denoising}, the channel prior $p(\mathbf H_k)$
+lacks a closed-form expression; we therefore learn
+the channel denoiser and binary classifier offline from channel
+samples drawn from $p(\mathbf H)$.
+
+\subsection{Channel Mean Estimation with a Score-Based Generative Prior}
+\label{sec:score-denoising}
+\label{sec:channel-learning}
+
+The score-based channel denoiser is trained to approximate the posterior mean in
+\eqref{eq:conditional-channel-integrals}.
+For an active device, \eqref{eq:pseudo-awgn} reduces to
+$\mathbf R=\mathbf H+\mathbf W$, with
+$\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$ and $v>0$.
+Stacking the real and imaginary parts of $\vect(\mathbf H)$ and $\vect(\mathbf R)$
+into $\mathbf h$ and $\mathbf r$, respectively, yields
+\begin{equation}
+ \mathbf r=\mathbf h+\sqrt{v/2}\,\bm\epsilon,
+ \qquad \bm\epsilon\sim\mathcal N(\mathbf0,\I_{2D}).
+ \label{eq:training-query}
+\end{equation}
+
+Expressing the active likelihood $p_{1,v}$ in real coordinates,
+Tweedie's formula \cite{efron2011,dytso2023} provides
+the posterior mean under $\mathbf H\sim p(\mathbf H)$ as
+\begin{equation}
+ \E[\mathbf h\mid\mathbf r,v]
+ =\mathbf r+\frac v2\nabla_{\mathbf r}\log p_{1,v}(\mathbf r),
+ \label{eq:tweedie-mean}
+\end{equation}
+where $\nabla_{\mathbf r}\log p_{1,v}(\mathbf r)$ is the first-order score function.
+Tweedie's formula thus expresses the intractable posterior expectation in
+terms of the score of the noisy channel density without requiring an
+explicit form of $p(\mathbf H)$.
+
+Let the denoiser with parameters $\theta$ output $\mathbf h_\theta^{\rm post}(\mathbf r,v)$,
+which stacks the real and imaginary parts of $\vect(\mathbf H^{\rm post})$.
+Based on \eqref{eq:tweedie-mean}, we parameterize the score as
+$2[\mathbf h_\theta^{\rm post}(\mathbf r,v)-\mathbf r]/v$.
+However, the ground-truth score $\nabla_{\mathbf r}\log p_{1,v}(\mathbf r)$
+cannot be evaluated directly for training.
+To circumvent this difficulty, denoising score matching \cite{vincent2011}
+replaces $\nabla_{\mathbf r}\log p_{1,v}(\mathbf r)$ with the known
+conditional Gaussian score \mbox{$-2(\mathbf r-\mathbf h)/v$} under
+\eqref{eq:training-query}, preserving the same optimal minimizer.
+Weighting the resulting objective by $v/(4D)$ leads to the training loss
+\begin{equation}
+ \mathcal L_{\rm ch}(\theta)=
+ \E\left[\frac{1}{Dv}
+ \norm{\mathbf h_\theta^{\rm post}(\mathbf r,v)-\mathbf h}^2\right],
+ \label{eq:first-loss}
+\end{equation}
+where the expectation is taken over $\mathbf H\sim p(\mathbf H)$,
+noise variances $v$, and $\bm\epsilon$, enabling a single denoiser to operate
+across the varying noise levels $v_{\mathsf B}^{\rm pri}$ encountered
+during MP iterations.
+At inference, it estimates $\mathbf H_k^{\rm post}$ for each device from
+$(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$.
+
+\subsection{Channel Variance Estimation}
+\label{sec:conditional-error}
+
+The joint denoiser also requires the average posterior variance in
+\eqref{eq:conditional-channel-variance}.
+The posterior covariance can be obtained from the derivative of the
+posterior mean.
+Specifically, combining the second-order Tweedie's formula with the
+derivative of \eqref{eq:tweedie-mean} yields
+\begin{align}
+ \operatorname{Cov}(\mathbf h\mid\mathbf r,v)
+ &=\frac v2\I_{2D}+\frac{v^2}{4}\nabla_{\mathbf r}^2\log p_{1,v}(\mathbf r)
+ \label{eq:tweedie-covariance}\\
+ &=\frac v2\frac{\partial\E[\mathbf h\mid\mathbf r,v]}{\partial\mathbf r}.
+ \label{eq:mean-derivative-covariance}
+\end{align}
+Taking the trace in \eqref{eq:mean-derivative-covariance} and normalizing
+by $D$, the average posterior variance of the complex-valued channel
+coefficients is
+\begin{equation}
+ \frac1D\tr\operatorname{Cov}(\mathbf h\mid\mathbf r,v)
+ =\frac{v}{2D}\operatorname{div}_{\mathbf r}\E[\mathbf h\mid\mathbf r,v].
+ \label{eq:mean-derivative-variance}
+\end{equation}
+Replacing the exact posterior mean in \eqref{eq:mean-derivative-variance}
+with the denoiser output $\mathbf h_\theta^{\rm post}(\mathbf r,v)$ provides a
+variance estimate \cite{manor2024}.
+
+In high dimensions, explicitly computing all $2D$ diagonal entries of the
+Jacobian of $\mathbf h_\theta^{\rm post}(\mathbf r,v)$ is computationally expensive.
+We therefore estimate the divergence via a Monte Carlo method
+\cite{metzler2016} using $L_z\ll 2D$ independent Rademacher random vectors
+$\mathbf z_\ell\in\{-1,1\}^{2D}$ with $\E[\mathbf z_\ell\mathbf z_\ell^{\mathsf T}]=\I_{2D}$,
+and approximate each directional derivative by central finite differences
+to avoid backpropagation during online inference.
+Letting $\delta_v=\delta_{\rm FD}\sqrt{v/2}$ with $\delta_{\rm FD}>0$,
+central finite differences yield
+\begin{multline}
+ \widehat\tau_\theta(\mathbf R,v)
+ =\frac{v}{4\delta_v D L_z}\sum_{\ell=1}^{L_z}\mathbf z_\ell^{\mathsf T}\\
+ {}\times\bigl[\mathbf h_\theta^{\rm post}(\mathbf r+\delta_v\mathbf z_\ell,v)
+       -\mathbf h_\theta^{\rm post}(\mathbf r-\delta_v\mathbf z_\ell,v)\bigr].
+ \label{eq:derivative-trace}
+\end{multline}
+Setting $\widehat\tau_k=\widehat\tau_\theta(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$,
+the posterior variance in \eqref{eq:conditional-channel-variance} is obtained as
+$\tau^{\rm post}=K^{-1}\sum_{k=1}^K\widehat\tau_k$.
+The denoiser thus estimates both the posterior mean and variance,
+avoiding the training and onboard storage required by a separate
+second-order score network \cite{cai2026}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{learned_receiver.pdf}
+\caption{Block diagram of GP-MP. After initial phase and noise-variance estimation, the linear estimator iteratively exchanges Gaussian extrinsic messages with the joint denoiser, where the score-based denoiser estimates the active channel mean and divergence-based variance, the binary classifier updates device activities, and both outputs are combined into the joint posterior.}
+\label{fig:learned-receiver}
+\end{figure*}
+
+\subsection{Activity Probability Estimation Based on Density Ratios}
+\label{sec:density-ratio}
+
+The channel mean and variance estimated above are conditioned on the device
+being active. To determine the device activity probability, we compare the
+likelihoods of the observation under the active and inactive hypotheses.
+From \eqref{eq:local-activity}, the posterior log odds of activity are
+\begin{equation}
+ \log\frac{p^\star(\mathbf R,v)}{1-p^\star(\mathbf R,v)}
+ =\log\frac{p}{1-p}
+  +\log\frac{p_{1,v}(\mathbf R)}{p_{0,v}(\mathbf R)}.
+ \label{eq:activity-log-odds}
+\end{equation}
+
+However, the active likelihood $p_{1,v}(\mathbf R)$ in
+\eqref{eq:activity-log-odds} lacks a closed form.
+While replacing $p(\mathbf H)$ with the Gaussian site from
+Section~\ref{sec:joint-denoising} yields an analytical update, doing so can
+overestimate the activity probability even when the posterior channel mean
+and covariance are exact (Proposition~\ref{prop:gaussian-activity-bias}
+below).
+Accordingly, we estimate the log likelihood ratio in
+\eqref{eq:activity-log-odds} directly using a binary classifier
+\cite{menon2016}.
+
+Specifically, the training distribution assigns equal probability to the
+active and inactive classes, i.e., $\Pr(a=1)=1/2$.
+Active $(a=1)$ and inactive $(a=0)$ samples are generated as
+$\mathbf R=\mathbf H+\mathbf W$ and $\mathbf R=\mathbf W$,
+respectively, with $\mathbf H\sim p(\mathbf H)$, where
+$\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$ independently of $\mathbf H$ and
+both classes share the same sampling distribution of $v$.
+Then, the classifier parameters $\phi$ are learned by minimizing the
+binary cross-entropy loss
+\begin{equation}
+ \mathcal L_{\rm act}(\phi)=
+ \E[\log(1+e^{z_\phi})-a z_\phi],
+ \label{eq:classifier-loss}
+\end{equation}
+where $z_\phi=z_\phi(\mathbf R,v,\mathbf H^{\rm post})$ and
+$\mathbf H^{\rm post}$ is the posterior channel mean estimate produced by
+the denoiser for input $(\mathbf R,v)$, supplying denoised channel features
+to the classifier.
+Since $\mathbf H^{\rm post}$ is a deterministic function of $(\mathbf R,v)$,
+including it does not alter the conditional distribution of $a$ given
+$(\mathbf R,v)$; for the balanced training distribution, the logit
+$\log[p_{1,v}(\mathbf R)/p_{0,v}(\mathbf R)]$ in \eqref{eq:activity-log-odds}
+therefore minimizes \eqref{eq:classifier-loss}.
+
+Substituting the trained classifier output into \eqref{eq:activity-log-odds} yields the
+activity update
+\begin{equation}
+ p_k=\sigmoid\!\left(\logit p+z_\phi(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri},\mathbf H_k^{\rm post})\right),
+ \label{eq:activity-probability}
+\end{equation}
+where $\logit x=\log[x/(1-x)]$ and $\sigmoid x=(1+e^{-x})^{-1}$.
+
+For comparison, let
+$(\mathbf H^{\rm ext},\tau^{\rm ext})$ be the site parameters obtained from
+\eqref{eq:site-update}--\eqref{eq:site-mean} for input $(\mathbf R,v)$,
+posterior mean $\mathbf H^{\rm post}$, and variance $\tau^{\rm post}\in(0,v)$.
+Approximating the channel prior by this Gaussian site yields the Gaussian
+activity update used in STMP \cite{cai2026}
+\begin{equation}
+ \begin{aligned}
+ p_{\rm G}(\mathbf R,v)&=\sigmoid\!\Bigg(\logit p
+ +\frac{\norm{\mathbf R}_F^2}{v}\\
+ &\quad-\frac{\norm{\mathbf R-\mathbf H^{\rm ext}}_F^2}{\tau^{\rm ext}+v}
+ -D\log\left(1+\frac{\tau^{\rm ext}}{v}\right)\Bigg).
+ \end{aligned}
+ \label{eq:gaussian-activity}
+\end{equation}
+\begin{proposition}
+\label{prop:gaussian-activity-bias}
+Consider \eqref{eq:pseudo-awgn} with $\vect(\mathbf H)\mid S\sim\CN(\mathbf0,S\I_D)$,
+where $S>0$ is nonconstant and $\E[S]<\infty$.
+For $v>0$ and $0<p<1$, define $B=v/(v+S)$.
+At $\mathbf R=\mathbf0$, evaluating \eqref{eq:gaussian-activity}
+using the exact posterior mean and covariance conditioned on $\alpha=1$
+yields
+\begin{equation}
+ \begin{aligned}
+ &\logit p_{\rm G}(\mathbf0,v)-\logit p^\star(\mathbf0,v)\\
+ &\qquad=\log\frac{\bigl(\E[B^{D+1}]\bigr)^D}
+                         {\bigl(\E[B^D]\bigr)^{D+1}}>0.
+ \end{aligned}
+ \label{eq:gaussian-activity-bias}
+\end{equation}
+\end{proposition}
+
+\begin{IEEEproof}
+Given $\mathbf R=\mathbf0$ and $\alpha=1$, the posterior distribution of
+$\vect(\mathbf H)$ has zero mean and covariance $\tau_0\I_D$, where
+$\tau_0=v\bigl(1-\E[B^{D+1}]/\E[B^D]\bigr)\in(0,v)$.
+The true likelihood ratio is
+$p_{1,v}(\mathbf0)/p_{0,v}(\mathbf0)=\E[B^D]$, whereas
+substituting $\mathbf H^{\rm post}=\mathbf0$ and $\tau^{\rm post}=\tau_0$ into
+\eqref{eq:gaussian-activity} yields the approximate likelihood ratio
+$(1-\tau_0/v)^D$. Taking logarithms yields
+\eqref{eq:gaussian-activity-bias}.
+The strict inequality follows from Jensen's inequality applied to the
+nonconstant random variable $B^D$ and the strictly convex function
+$x\mapsto x^{1+1/D}$.
+\end{IEEEproof}
+
+Proposition~\ref{prop:gaussian-activity-bias} illustrates this overestimation
+mechanism analytically under a tractable scale-mixture prior;
+Section~\ref{sec:activity-evidence} evaluates its impact on the structured
+AFDM satellite channel.
