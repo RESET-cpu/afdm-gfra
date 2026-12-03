@@ -88,7 +88,7 @@
         0,
         0.12
       ],
-      "title": "Zoom",
+      "title": null,
       "bar_indices": [
         1,
         2
@@ -109,10 +109,16 @@
     "categorical_x_tick_marks": false,
     "q_group_labels_retained": true,
     "inset_x_ticks": false,
-    "vector_paths": 123,
+    "nmse_x_ticks": [
+      1,
+      50,
+      100,
+      150
+    ],
+    "vector_paths": 114,
     "raster_images": 0,
     "embedded_fonts": [
-      "EAZBMM+TimesNewRomanPSMT",
+      "FUONBK+TimesNewRomanPSMT",
       "NVXXHO+STIXGeneral-Regular",
       "BMYGBP+STIXGeneral-Italic"
     ],
@@ -128,8 +134,8 @@
     ],
     "nmse_points": 750,
     "labels_and_legend_within_canvas": true,
-    "pdf_sha256": "004a4cad57a194e2d2ffc4ea925d5df295d0e7323845422b94983198abb7f8f7",
+    "pdf_sha256": "763fa8eed0793c0ad726006e652d66ba46d6e67c69b68dfa106a68bc79e501fa",
     "source_summary_sha256": "71c988ea9da88214b214386eb8c1173867c5e383833eab46cea99dd6b0fcaa0c",
-    "visual_review": "PASSED: inspected the 600 dpi render. Orange-yellow Q8 palette; dashed first-two-bar selection linked to inset by two unobstructed lines; categorical x ticks removed, Q group labels retained. Numeric labels remain readable."
+    "visual_review": "PASSED: inspected the final PDF render after removing the inset title and retaining only iterations 1, 50, 100, 150 on the NMSE x axis. Group legend, numerical labels and inset connections remain clear."
   }
 ]

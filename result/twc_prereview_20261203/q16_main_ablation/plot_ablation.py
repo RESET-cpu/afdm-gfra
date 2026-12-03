@@ -63,7 +63,7 @@ def draw(data, source_sha):
         value_labels.append(bar_ax.annotate(label, (bx, value), xytext=(0,2),
                     textcoords='offset points', ha='center', va='bottom', fontsize=6.5, zorder=8))
         bars.append(dict(group=group, method=method, aer_pct=value))
-    axis_style(ax, '(a) Receiver iteration', [1,25,50,75,100,125,150])
+    axis_style(ax, '(a) Receiver iteration', [1,50,100,150])
     ax.set_xlim(1,150); ax.set_ylim(-15,30); ax.set_yticks(list(range(-15,31,5)))
     bar_ax.set_ylabel(r'AER at $i=150$ (%)', labelpad=1)
     bar_ax.set_xlabel('(b) Configuration', labelpad=1)
@@ -83,7 +83,6 @@ def draw(data, source_sha):
     inset.set_xticks([])
     inset.set_yticks([0,.05,.1], ['0','.05','.1'])
     inset.tick_params(direction='in', length=2, width=.45, pad=1, labelsize=6)
-    inset.set_title('Zoom', fontsize=6.5, pad=2)
     inset.grid(axis='y', color='#b9b9b9', alpha=.65, linewidth=.35)
     inset.set_axisbelow(True)
     inset_values = [groups['q16'][m]['aer_150_pct'] for m in ['GP_full','GP_var_second']]
@@ -143,10 +142,11 @@ def draw(data, source_sha):
         annotation_fontsize=6.5, annotation_rotation=0, main_bar_labels=[t.get_text() for t in value_labels],
         bar_labels_above_tops_and_unobscured=True,
         inset=dict(first_two_q16_bars=True,values_pct=inset_values,ylim_pct=[0,.12],
-                   title='Zoom',bar_indices=[1,2],fontsize=6,main_bars_unobscured=True,
+                   title=None,bar_indices=[1,2],fontsize=6,main_bars_unobscured=True,
                    group_highlight_x=[-.43,1.43],group_highlight_y=[0,5.2],connectors=2,
                    group_highlight_is_bar_identifier_not_numeric_zoom_extent=True),
         categorical_x_tick_marks=False,q_group_labels_retained=True,inset_x_ticks=False,
+        nmse_x_ticks=[1,50,100,150],
         vector_paths=len(page.get_drawings()), raster_images=0, embedded_fonts=[f[3] for f in fonts],
         axes_fontsize=8.5, legend_fontsize=8, nmse_ylim=[-15,30], aer_ylim=[0,50],
         nmse_points=sum(len(c['x']) for c in visible), labels_and_legend_within_canvas=True,
