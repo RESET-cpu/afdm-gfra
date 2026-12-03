@@ -64,7 +64,7 @@ def draw(data, source_sha):
                     textcoords='offset points', ha='center', va='bottom', fontsize=6.5, zorder=8))
         bars.append(dict(group=group, method=method, aer_pct=value))
     axis_style(ax, '(a) Receiver iteration', [1,50,100,150])
-    ax.set_xlim(1,150); ax.set_ylim(-15,30); ax.set_yticks(list(range(-15,31,5)))
+    ax.set_xlim(1,150); ax.set_ylim(-15,30); ax.set_yticks([-15,0,15,30])
     bar_ax.set_ylabel(r'AER at $i=150$ (%)', labelpad=1)
     bar_ax.set_xlabel('(b) Configuration', labelpad=1)
     bar_ax.tick_params(which='both', direction='in', top=True, right=True, pad=3, length=3, width=.55)
@@ -146,7 +146,7 @@ def draw(data, source_sha):
                    group_highlight_x=[-.43,1.43],group_highlight_y=[0,5.2],connectors=2,
                    group_highlight_is_bar_identifier_not_numeric_zoom_extent=True),
         categorical_x_tick_marks=False,q_group_labels_retained=True,inset_x_ticks=False,
-        nmse_x_ticks=[1,50,100,150],
+        nmse_x_ticks=[1,50,100,150],nmse_y_ticks=[-15,0,15,30],
         vector_paths=len(page.get_drawings()), raster_images=0, embedded_fonts=[f[3] for f in fonts],
         axes_fontsize=8.5, legend_fontsize=8, nmse_ylim=[-15,30], aer_ylim=[0,50],
         nmse_points=sum(len(c['x']) for c in visible), labels_and_legend_within_canvas=True,
