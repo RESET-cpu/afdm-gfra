@@ -85,7 +85,7 @@ class EstimatedNoiseBaselineReceiver:
         self.method = method
         self.kernel = import_module('.'+method, __package__)
         filename = 'offgrid_sbl.json' if method == 'offgrid_sbl' else 'baselines.json'
-        configuration = json.loads(Path(config or CONFIGS/'final'/filename).read_text())
+        configuration = json.loads(Path(config or CONFIGS/filename).read_text())
         # Resolve only current resource paths. There are no historical path aliases.
         configuration['readout']['path'] = str(ROOT/configuration['readout']['path'])
         if method == 'gnn':
@@ -93,7 +93,7 @@ class EstimatedNoiseBaselineReceiver:
             setting['checkpoint_path'] = str(ROOT/setting['checkpoint_path'])
         self.base = (self.kernel.OffGridReceiver(configuration, method) if method == 'offgrid_sbl'
                      else ConditionalReceiver(configuration, method, self.kernel))
-        path = CONFIGS/'final/baseline_noise.json'
+        path = CONFIGS/'baseline_noise.json'
         self.noise_config = json.loads(path.read_text())
         self.configuration = dict(schema=self.noise_config['schema'], method=method,
             base_configuration=deepcopy(self.base.configuration), noise_estimation=self.noise_config)

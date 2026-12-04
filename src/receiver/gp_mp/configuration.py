@@ -1,8 +1,4 @@
-"""Load GP-MP assets and controls needed for inference.
-
-For complete training-history auditing, run:
-python -m receiver.gp_mp.training_audit <configuration.json>
-"""
+"""Load GP-MP assets and controls needed for inference."""
 
 from copy import deepcopy
 from pathlib import Path

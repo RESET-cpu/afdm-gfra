@@ -5,7 +5,9 @@ from pathlib import Path
 import math
 
 from plotting.data import read
-from plotting.plot_selection import COORDINATES
+COORDINATES = dict(snr_comparison='snr_db', pilot_frames='frames', user_count='users',
+                   activity_probability='activity_probability', cross_channel='snr_db',
+                   channel_denoising='variance')
 
 DEFAULT = {
     "version": 1,

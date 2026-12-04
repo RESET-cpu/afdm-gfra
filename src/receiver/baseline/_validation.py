@@ -27,7 +27,7 @@ def inference_signature(configuration, method):
     # Readout calibration belongs to the original, numerically paired solvers.
     # Preserve that identity; verify and report current implementation bytes
     # independently through inference_sources/verify_current_sources.
-    sources = json.loads((CONFIGS/'final/baseline_sources.json').read_text())['sha256']
+    sources = json.loads((CONFIGS/'baseline_calibration_sources.json').read_text())['sha256']
     if method == 'offgrid_sbl':
         value = dict(method=method, schema=configuration['schema'],
                      solver=configuration['methods'][method]['solver'], sources=sources)

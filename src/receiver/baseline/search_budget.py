@@ -1,6 +1,6 @@
 """Reuse the frozen solver with explicit search-budget and readout provenance."""
 from copy import deepcopy
-from importlib.util import module_from_spec, spec_from_file_location
+from receiver.baseline import activity_readout
 
 import numpy as np
 
@@ -47,9 +47,7 @@ class Receiver:
         for key in ('activity_policy', 'activity_readout'):
             if sha256(ROOT / cfg[key]) != cfg[key + '_sha256']:
                 raise ValueError('Adopted activity readout changed: ' + key)
-        spec = spec_from_file_location('offgrid_adopted_readout', ROOT / cfg['activity_readout'])
-        self.readout = module_from_spec(spec)
-        spec.loader.exec_module(self.readout)
+        self.readout = activity_readout
         self.policy = self.readout.load_policy()
         self.signature = json_digest(dict(
             budget=cfg, solver=self.original.signature,

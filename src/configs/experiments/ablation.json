@@ -1,0 +1,56 @@
+{
+  "experiment": "ablation",
+  "scenes": 500,
+  "iterations": 150,
+  "snr_db": 0.0,
+  "users": 40,
+  "activity_probability": 0.1,
+  "noise": "estimate_spatial_noise",
+  "controls": {
+    "Q16_GP": {
+      "iterations": 150,
+      "damping": 0.4,
+      "min_iterations": 1,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 151,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "Q16_second": {
+      "iterations": 150,
+      "damping": 0.2,
+      "min_iterations": 1,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 151,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "Q8_GP": {
+      "iterations": 150,
+      "damping": 0.3,
+      "min_iterations": 1,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 151,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    }
+  }
+}

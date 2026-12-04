@@ -19,8 +19,8 @@ def node(p,x,y,fill=None,r=2.7,square=False):
     if square:p.draw_rect(fitz.Rect(x-r,y-r,x+r,y+r),color=INK,fill=INK,width=.45)
     else:p.draw_circle((x,y),r,color=INK,fill=fill or (1,1,1),width=.5)
 
-def system():
-    srcdoc=fitz.open(b.REF/'shen2025.pdf');src=srcdoc[2]
+def system(reference):
+    srcdoc=fitz.open(reference);src=srcdoc[2]
     out=fitz.open();p=out.new_page(width=252,height=166);l=Labels(252,166)
     cmap=[((.470947,.580078,.250977),BLUE),((.875,.783203,.501953),(.92,.945,.95))]
     copy_paths(src,p,(312,171,506,222),(5,105,198,151),cmap,
@@ -48,7 +48,7 @@ def system():
     l.text(83,65,r'$Q$ AFDM frames',7.5)
     line(p,[(37.6,130.2),(8,87),(8,59)],color=GREY,width=.45,dash='[2 2] 0')
     # UPA dimensions are relabelled at the final column scale.
-    ud=fitz.open(b.REF/'shen2025.pdf');up=ud[2]
+    ud=fitz.open(reference);up=ud[2]
     b.recolor(ud,[((.611328,.290039,.0353088),(1,1,1)),
                   ((.917969,.438965,.0509949),(1,1,1))])
     b.erase_text(up,[(519.5,176.8,525.2,183),(550.8,202.5,556,209),

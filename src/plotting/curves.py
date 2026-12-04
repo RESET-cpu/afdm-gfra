@@ -6,8 +6,8 @@ import math
 import matplotlib.pyplot as plt
 from matplotlib.legend import Legend
 import plotting.style as style
-from plotting.configurable import panel
-from plotting.configurable import prepare
+from plotting.panels import panel
+from plotting.settings import prepare
 
 LEGEND = dict(fontsize=8, handlelength=2, handletextpad=.4, columnspacing=.85,
               borderpad=.3, labelspacing=.25, frameon=True, fancybox=False,

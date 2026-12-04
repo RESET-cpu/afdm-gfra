@@ -1,26 +1,167 @@
 {
-  "schema": "afdm-experiment-v1",
   "experiment": "user_count",
+  "scenes": 1000,
   "methods": [
     "GP_MP",
+    "GP_MP_PE",
+    "offgrid13",
+    "offgrid25",
     "STMP",
     "offgrid_sbl",
     "gnn",
     "gamp",
     "somp"
   ],
-  "scenes": 500,
-  "timing_repeats": 1,
-  "reference_method": "GP_MP",
-  "include_stmp": true,
-  "execution_status": "READY",
-  "values": [
-    20,
-    40,
-    60,
-    80,
-    100
+  "conditions": [
+    {
+      "users": 20,
+      "frames": 16,
+      "activity_probability": 0.1,
+      "snr_db": 0,
+      "channel_model": "D",
+      "pilot": "dft"
+    },
+    {
+      "users": 40,
+      "frames": 16,
+      "activity_probability": 0.1,
+      "snr_db": 0,
+      "channel_model": "D",
+      "pilot": "dft"
+    },
+    {
+      "users": 60,
+      "frames": 16,
+      "activity_probability": 0.1,
+      "snr_db": 0,
+      "channel_model": "D",
+      "pilot": "dft"
+    },
+    {
+      "users": 80,
+      "frames": 16,
+      "activity_probability": 0.1,
+      "snr_db": 0,
+      "channel_model": "D",
+      "pilot": "dft"
+    },
+    {
+      "users": 100,
+      "frames": 16,
+      "activity_probability": 0.1,
+      "snr_db": 0,
+      "channel_model": "D",
+      "pilot": "dft"
+    }
   ],
-  "phase_mode": "known",
-  "noise_mode": "estimated"
+  "controls": {
+    "GP": {
+      "iterations": 600,
+      "damping": 0.4,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "STMP": {
+      "iterations": 600,
+      "damping": 0.2,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    }
+  },
+  "gp_damping_by_load": true,
+  "stmp_controls_by_users": {
+    "20": {
+      "iterations": 600,
+      "damping": 0.2,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "60": {
+      "iterations": 600,
+      "damping": 0.1,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "80": {
+      "iterations": 600,
+      "damping": 0.1,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "100": {
+      "iterations": 600,
+      "damping": 0.1,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    },
+    "40": {
+      "iterations": 600,
+      "damping": 0.2,
+      "min_iterations": 60,
+      "convergence_tolerance": 0.0005,
+      "convergence_patience": 5,
+      "variance_fraction_floor": 1e-06,
+      "variance_fraction_ceiling": 0.999999,
+      "covariance_mode": "isotropic",
+      "activity_convergence_tolerance": 0.001,
+      "raw_site_residual_tolerance": 0.1,
+      "activity_weight_residual_tolerance": 0.001,
+      "decision_stability_window": 10,
+      "activity_stopping_reference": "smoothed"
+    }
+  }
 }

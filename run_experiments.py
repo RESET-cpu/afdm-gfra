@@ -1,4 +1,4 @@
-"""Public entry for organized research code and explicitly frozen batches."""
+"""Entry point for the paper experiments and figures."""
 from pathlib import Path
 import sys
 

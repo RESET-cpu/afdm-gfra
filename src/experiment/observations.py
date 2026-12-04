@@ -1,17 +1,9 @@
-"""Paired observations and observation-only phase estimation."""
-import warnings
-from dataclasses import asdict
+"""Generate the paper's paired zero-dB draw and scale its common noise."""
 import numpy as np
-from experiment.storage import save_arrays
-from experiment.storage import arrays
-from fileio import read_json
-from fileio import write_json
-from fileio import sha256
-from receiver.frontend import phase_estimation as phase
 from channel.unknown_phase import UnknownPhaseInput
-from scenario.unknown_phase import generate_case
 from channel.observation import array_sha256
 from channel.phase import phase_operator
+from scenario.unknown_phase import generate_case
 from waveform.pilot import PartialDFTPilot
 
 def observation(seed, parameters, scale, *, generator=generate_case):
@@ -52,26 +44,3 @@ def observation(seed, parameters, scale, *, generator=generate_case):
     if frames > 32:
         metadata['noise_variance'] = variance
     return inputs, truth, metadata
-
-
-def estimated_phase(inputs, folder, controls, *, reused=None):
-    """Reuse a verified local or historical phase estimate before computing it."""
-    identity = dict(inputs={k: array_sha256(v) for k, v in inputs.arguments().items()}, controls=asdict(controls))
-    cache = folder / 'PHASE_CACHE.json'
-    if cache.exists():
-        saved = read_json(cache)
-        if saved['identity'] != identity or saved['phase_sha256'] != sha256(folder / 'phase.npz'):
-            raise ValueError('Saved phase input, configuration or arrays changed')
-        return arrays(folder / 'phase.npz'), read_json(folder / 'PHASE.json')
-    if reused is None:
-        with warnings.catch_warnings(record=True) as notices:
-            warnings.simplefilter('always', RuntimeWarning)
-            values, record = phase.estimate(inputs, controls)
-        notices = [str(w.message) for w in notices]
-    else:
-        values, record, notices = reused
-    save_arrays(folder / 'phase.npz', values)
-    write_json(folder / 'PHASE.json', record)
-    write_json(folder / 'PHASE_WARNINGS.json', notices)
-    write_json(cache, dict(identity=identity, phase_sha256=sha256(folder / 'phase.npz'), reused=reused is not None))
-    return values, record

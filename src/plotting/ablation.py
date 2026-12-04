@@ -1,6 +1,6 @@
 """Combined NMSE/AER figure at the exact Fig.6 dimensions and panel bounds."""
 from pathlib import Path
-import json, hashlib, subprocess
+import hashlib
 from decimal import Decimal, ROUND_HALF_UP
 import numpy as np
 from plotting.curves import configure, axis_style, LEGEND, validate
@@ -136,8 +136,8 @@ def draw(data, source_sha, output):
     pdf = output/(name+'.pdf')
     fig.savefig(pdf)
     plt.close(fig)
-    subprocess.run(['pdftoppm','-singlefile','-r','600','-png',str(pdf),str(output/(name+'_preview'))],check=True)
     doc = fitz.open(pdf); page = doc[0]
+    page.get_pixmap(dpi=600,alpha=False).save(output/(name+'_preview.png'))
     assert len(doc) == 1 and not page.get_images()
     assert abs(page.rect.width-252) < .01 and abs(page.rect.height-174.24) < .01
     fonts = page.get_fonts()

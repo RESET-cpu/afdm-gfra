@@ -1,24 +1,27 @@
 {
-  "schema": "afdm-experiment-v1",
   "experiment": "channel_denoising",
+  "scenes": 500,
+  "base_seed": 202610180500001,
   "methods": [
+    "pretrained_white_first",
+    "pretrained_first",
+    "offgrid_sbl",
+    "gnn",
+    "gamp",
+    "somp",
     "noisy",
     "gaussian",
-    "genie_bound",
-    "pretrained_first",
-    "pretrained_white_first"
+    "genie_bound"
   ],
-  "scenes": 500,
-  "timing_repeats": 1,
-  "reference_method": "pretrained_white_first",
-  "include_stmp": false,
-  "execution_status": "READY",
-  "values": [
+  "variances": [
     0.001,
     0.01,
     0.1,
     1.0,
     10.0,
     100.0
-  ]
+  ],
+  "candidates": 4,
+  "users": 40,
+  "noise": "known direct-AWGN variance; no phase or activity frontend"
 }

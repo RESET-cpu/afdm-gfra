@@ -9,11 +9,7 @@ from plotting.settings import value
 
 
 def method_style(method, index, data, cfg):
-    if data.metadata.get("historical_protocol"):
-        from plotting.historical_data import historical_style
-
-        options = historical_style(method)
-    elif method in style.STYLES:
+    if method in style.STYLES:
         options = style.style(method)
     else:
         options = dict(

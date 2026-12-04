@@ -8,7 +8,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import pymupdf as fitz
 from workspace import ROOT
-REF = ROOT/'reference/literature'
 GREY = (.47,)*3
 
 def configure():

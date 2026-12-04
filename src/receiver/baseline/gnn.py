@@ -2,8 +2,6 @@
 
 Source: Ding et al., TVT 2026, pp. 3--5, Eqs. (12)--(28).
 The accepted manuscript contains index/self-reference typos in (12)--(13).
-The executable choices and project settings are recorded in
-results/baseline_revision_20261008/phase2_sources/GNN_ASPL_SOURCE.md.
 This module is a reimplementation; it does not contain author weights.
 """
 from dataclasses import asdict

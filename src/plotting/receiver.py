@@ -18,14 +18,6 @@ NODE_BLUE=(.31,.57,.78)
 NODE_GREEN=(.64,.80,.52)
 NODE_ORANGE=(.92,.63,.44)
 
-SOURCE=ROOT/'result/channel_denoising/figures/white_mainline_500_20261107'
-SAVED=SOURCE/'scene000_example.npz'
-data=np.load(SAVED,allow_pickle=False)
-# Fixed illustrative selection: first stored scene/device, v=1, antennas 0-2.
-INPUT=np.abs(data['query'][3,0,:3])
-OUTPUT=np.abs(data['estimate'][3,0,:3])
-VMAX=float(max(INPUT.max(),OUTPUT.max()))
-CMAP=mpl.colormaps['viridis']
 
 
 def box(p,l,bounds,labels,color=BLACK,width=.65,bold=False,fill=None):
@@ -52,7 +44,7 @@ def classifier(p,x,y):
         for pt in layer:p.draw_circle(pt,2.05,color=None,fill=(NODE_BLUE,NODE_GREEN,NODE_ORANGE)[i])
 
 
-def channel_stack(p,x,y,values):
+def channel_stack(p,x,y,values,cmap,vmax):
     """Real saved magnitudes, identical normalization, vector cells, no filtering."""
     side=25
     for i in reversed(range(3)):
@@ -61,11 +53,18 @@ def channel_stack(p,x,y,values):
             for col in range(16):
                 r=fitz.Rect(xx+side*col/16,yy+side*row/16,
                             xx+side*(col+1)/16,yy+side*(row+1)/16)
-                p.draw_rect(r,color=None,fill=CMAP(values[i,row,col]/VMAX)[:3],width=0)
+                p.draw_rect(r,color=None,fill=cmap(values[i,row,col]/vmax)[:3],width=0)
         p.draw_rect(fitz.Rect(xx,yy,xx+side,yy+side),color=(.27,.37,.43),width=.35)
 
 
-def receiver():
+def receiver(example,reference):
+    data=np.load(example,allow_pickle=False)
+    # Fixed illustrative selection: first stored scene/device, v=1, antennas 0-2.
+    INPUT=np.abs(data['query'][3,0,:3])
+    OUTPUT=np.abs(data['estimate'][3,0,:3])
+    VMAX=float(max(INPUT.max(),OUTPUT.max()))
+    CMAP=mpl.colormaps['viridis']
+
     # Stable labels reproduce the adopted diagram without a disposable LaTeX build.
     labels=json.loads((ROOT/'src/configs/plots/receiver_labels.json').read_text(encoding='utf-8'))
 
@@ -84,21 +83,21 @@ def receiver():
     p.draw_rect(fitz.Rect(116,8,466,153),color=BLACK,width=1.4)
 
     # The same antenna slices enter and leave the denoiser, as in Cai Fig. 3.
-    channel_stack(p,125,52,INPUT)
+    channel_stack(p,125,52,INPUT,CMAP,VMAX)
     l.text(140,87,r'$\mathbf{R}_k,v$',8.5)
     arrow(p,[(155,65),(173,65)])
     p.draw_circle((164,65),1.05,color=None,fill=BLACK)
     line(p,[(164,65),(164,125),(197,125)],color=BLACK,width=.6)
     l.text(181,115,r'$\mathbf{R}_k,v$',8.2)
 
-    cd=fitz.open(b.REF/'cai2026_stmp_v2.pdf')
+    cd=fitz.open(reference)
     mappings=[((.3568628,.6,.827451),NODE_BLUE),
               ((.6666667,.8196079,.5568628),NODE_GREEN),
               ((.9254902,.6705883,.4941176),NODE_ORANGE)]
     copy_paths(cd[9],p,(345,86,402,124),(173,49,207,77),mappings)
     l.text(190,86,labels['denoiser'],8.3)
     arrow(p,[(207,65),(225,65)])
-    channel_stack(p,225,52,OUTPUT)
+    channel_stack(p,225,52,OUTPUT,CMAP,VMAX)
     l.text(240,87,r'$\mathbf{F}_k$',8.5)
     arrow(p,[(255,65),(281,65)])
 

@@ -9,7 +9,7 @@ from fileio import sha256
 
 METHOD = "full_score"
 EVIDENCE_MODES = ("classifier",)
-DEFAULT_CONFIG = CONFIGS / "final/STMP.json"
+DEFAULT_CONFIG = CONFIGS / "stmp.json"
 
 
 def load_configuration(path=None):
