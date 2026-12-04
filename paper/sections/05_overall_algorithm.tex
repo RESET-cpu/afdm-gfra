@@ -188,11 +188,11 @@ clipping $v_{\mathsf B}^{\rm post}/v_{\mathsf B}^{\rm pri}$ within $(0,1)$ in
 \mbox{\eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}}
 ensures $v_{\mathsf B}^{\rm ext}>0$.
 
-GP-MP stops early if the hard activity decisions ($p_k\geq0.5$) remain
+GP-MP terminates early if the hard activity decisions ($p_k\geq0.5$) remain
 unchanged and the relative changes in the posterior channel estimates,
 prior variance, variance calibration ratio, and activity probabilities
-stay below their respective tolerances over consecutive iterations.
-Otherwise, it stops at $i=I_{\max}$.
+remain below their respective tolerances over consecutive iterations.
+Otherwise, it terminates at $i=I_{\max}$.
 
 \subsection{Computational Complexity Analysis}
 \label{sec:complexity}

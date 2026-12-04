@@ -93,10 +93,10 @@ The classifier applies convolutional stages to $(\mathbf R,\mathbf H^{\rm post})
 conditioned on $v$, then fuses these features in its fully connected layers
 with five scalars ($v$, input/output/residual energies, and
 $\operatorname{Re}\langle\mathbf R,\mathbf H^{\rm post}\rangle$) to output the
-log likelihood ratio. Using Adam, the denoiser and STMP score networks are
+log likelihood ratio. Using Adam, the denoiser and the first-order STMP score network are
 trained via \eqref{eq:first-loss} with log-uniform $v\in[10^{-3},10^2]$ for
 $200$ epochs (batch size $64$, learning rate $10^{-4}$, exponential moving
-average decay $0.999$). With the denoiser frozen, we train the classifier
+average decay $0.999$), while the second-order STMP network follows~\cite{cai2026}. With the denoiser frozen, we train the classifier
 using \eqref{eq:classifier-loss} for $100$ epochs (batch size $32$, learning
 rate $3\times10^{-4}$). We select the checkpoint with the lowest validation
 loss for each network. Training uses an NVIDIA GeForce RTX~5080 GPU and
@@ -221,12 +221,11 @@ devices, an overestimated $p_k$ can retain noise in
 \eqref{eq:mixture} and increase the variance in \eqref{eq:joint-average-variance},
 feeding interference back to the linear estimator.
 
-Using the relation in \eqref{eq:mean-derivative-variance}, GP-MP estimates
-the average posterior variance in \eqref{eq:derivative-trace} from the
-divergence of the same denoiser that estimates the posterior mean.
-At $Q=16$, NMSE stabilizes after about $25$ iterations with GP-MP and
-$70$ with a separate second-order score network for variance estimation
-($-11.44$~dB NMSE and $0.185\%$ AER at iteration $150$).
+At $Q=16$, estimating variance via \eqref{eq:derivative-trace} stabilizes NMSE
+in approximately $25$ iterations, compared with $70$ using a separate
+second-order score network ($-11.44$~dB NMSE, $0.185\%$ AER at $i=150$),
+avoiding cross-network variance mismatch that slows convergence and degrades
+the fixed point.
 
 With fewer pilot frames, interference can widen the gap between
 $\bar v_{\mathsf B}^{(i)}$ and the residual noise power at the denoiser
@@ -284,7 +283,7 @@ With $L_z=1$, GP-MP evaluates the denoiser once for the posterior mean
 and twice for the central difference in \eqref{eq:derivative-trace}.
 GP-MP and STMP require $601.4$ and $402.0$~GFLOPs per iteration,
 respectively, of which linear estimation accounts for less than $0.01\%$.
-GP-MP averages $44.7$ iterations versus $91.3$ for STMP, reducing
+GP-MP averages $44.7$ iterations, compared with $91.3$ for STMP, reducing
 per-block FLOPs by $26.9\%$ and GPU runtime by $30.4\%$ (from $7.24$ to
 $5.04$~s). On CPU, lighter sparse baselines and GNN-ASPL achieve shorter
 runtimes ($0.09$--$2.76$~s, with Off-grid SBL~(25) at $5.95$~s) at higher NMSE
@@ -296,29 +295,30 @@ and $10.26$~s, respectively. Thus, $L_z=1$ suffices.
 \label{sec:jadce-performance}
 
 Figures~\ref{fig:cstmp-snr}--\ref{fig:cstmp-activity} average $1{,}000$
-trials per point. In Fig.~\ref{fig:cstmp-snr}, GP-MP achieves the lowest
-NMSE from $-4$ to $6$~dB. Its lead over sparse baselines, including all
-three Off-grid SBL variants, grows with SNR as in Fig.~\ref{fig:cstmp-denoising}.
-At $0$~dB, GP-MP achieves $\approx 1.5$~dB lower NMSE than STMP.
-In early iterations, interference lowers the effective SNR. GP-MP's
-lower denoising error at low SNR (Fig.~\ref{fig:cstmp-denoising}) helps
-limit interference fed back to the linear estimator via
-\eqref{eq:nonlinear-extrinsic-mean}.
+trials per point. In Fig.~\ref{fig:cstmp-snr}, GP-MP achieves the lowest NMSE from $-4$ to
+$6$~dB, widening its lead over sparse baselines with SNR as in
+Fig.~\ref{fig:cstmp-denoising}. Refining the Off-grid SBL Doppler grid from
+$7$ to $13$ and $25$ points enlarges the dictionary and raises coherence,
+degrading NMSE and AER while increasing runtime (Table~\ref{tab:complexity-runtime}).
+At $0$~dB, GP-MP reduces NMSE by $\approx 1.5$~dB over STMP, combining
+denoiser-matched divergence variance (Fig.~\ref{fig:cstmp-convergence}) with
+stronger low-SNR denoising (Fig.~\ref{fig:cstmp-denoising}) that limits
+early-iteration feedback via \eqref{eq:nonlinear-extrinsic-mean}.
 GP-MP also outperforms STMP in AER at all SNRs and all sparse baselines
 at moderate and high SNRs. Pilot-based phase estimation in GP-MP-PE raises NMSE by $0.28$--$0.60$~dB
 relative to GP-MP with nearly identical AER.
 
 Increasing $Q$ from $8$ to $24$ raises $Q/(KN)$ and accumulated pilot energy,
 lowering NMSE (Fig.~\ref{fig:cstmp-pilots}). GP-MP and GP-MP-PE outperform all
-baselines at every $Q$, reaching $-12$~dB NMSE with $16$ frames versus $20$
+baselines at every $Q$, reaching $-12$~dB NMSE with $16$ frames, compared with $20$
 for adapted STMP ($20\%$ fewer). As $Q$ decreases from $12$ to $8$,
-GP-MP's NMSE increases by $2.83$~dB, from $-11.62$ to $-8.79$~dB.
+the NMSE of GP-MP increases by $2.83$~dB, from $-11.62$ to $-8.79$~dB.
 For adapted STMP, NMSE increases from $-4.72$ to approximately $33$~dB,
 which may reflect effective-noise mismatch in finite dimensions~\cite{cai2026}.
-GP-MP's low-SNR denoising performance (Fig.~\ref{fig:cstmp-denoising}) and
+The low-SNR denoising performance of GP-MP (Fig.~\ref{fig:cstmp-denoising}) and
 adaptive variance calibration \eqref{eq:query-variance-target} help
 stabilize the iterations at $Q=8$.
-GP-MP-PE stays within $0.29$--$0.49$~dB of GP-MP across all $Q$.
+GP-MP-PE remains within $0.29$--$0.49$~dB of GP-MP across all $Q$.
 
 Raising $K$ from $20$ to $100$ (Fig.~\ref{fig:cstmp-users}) or $p$ from
 $0.05$ to $0.25$ (Fig.~\ref{fig:cstmp-activity}) increases the expected number
@@ -326,7 +326,7 @@ of active devices $Kp$ at fixed $Q$.
 STMP approaches Off-grid SBL in NMSE but falls further behind GP-MP.
 Stronger residual inter-user interference can lower the effective SNR
 at the denoiser input, making low-SNR denoising and adaptive variance
-calibration more beneficial. In both cases, GP-MP-PE stays close to
+calibration more beneficial. In both cases, GP-MP-PE remains close to
 GP-MP and outperforms all baselines.
 
 \subsection{Comparison Across Channel Profiles}
