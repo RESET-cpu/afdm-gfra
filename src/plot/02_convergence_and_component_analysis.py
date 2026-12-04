@@ -7,15 +7,18 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pymupdf as fitz
+from matplotlib.collections import LineCollection, PatchCollection
+from matplotlib.colors import to_rgb
 from matplotlib.lines import Line2D
-from matplotlib.patches import ConnectionPatch, Rectangle
+from matplotlib.patches import Circle, ConnectionPatch, Rectangle
 from matplotlib.ticker import MaxNLocator
+from matplotlib.transforms import Affine2D
 
-from plot import style
-from plot.paper import LEGEND, add_curves, axis_style, configure, validate
+from plot.paper import LEGEND, axis_style, configure, validate
 
 RED = '#ff0000'
 ORANGE = '#ef9700'
+BAR_FILLS = {color: tuple(0.85 + 0.15 * value for value in to_rgb(color)) for color in (RED, ORANGE)}
 STYLES = [
     ('q16', 'GP_full', 'GP-MP', RED, '-', 1.15, '', None),
     ('q16', 'GP_var_second', '2nd-order', RED, '--', 1.0, '///', None),
@@ -29,18 +32,41 @@ def rounded(value, digits):
     return str(Decimal(str(value)).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
 
 
-def draw_legacy(raw, cfg):
-    """Draw the saved earlier convergence curve for the legacy plot command."""
-    fig, ax = plt.subplots(figsize=(3.5, 2.65))
-    fig.subplots_adjust(left=0.155, right=0.965, bottom=0.46 / 2.65, top=1 - 0.09 / 2.65)
-    curves = add_curves(ax, raw, cfg)
-    axis_style(ax, 'Receiver iteration', [x for curve in curves for x in curve['x']])
-    style.nmse_axis(ax, [y for curve in curves for y in curve['y']])
-    for line in ax.lines:
-        line.set_marker('None')
-    ax.set_xticks(cfg.get('xticks', [1, 20, 40, 60, 85]))
-    ax.legend(loc='upper right', **LEGEND)
-    return fig, curves
+def draw_bar_pattern(bar, hatch, color):
+    """Draw the manuscript hatches in physical points for PDF and PNG."""
+    axes = bar.axes
+    points_to_display = Affine2D().scale(1 / 72) + axes.figure.dpi_scale_trans
+    data_to_points = axes.transData + points_to_display.inverted()
+    bounds = data_to_points.transform_bbox(bar.get_bbox())
+    zorder = bar.get_zorder()
+    if hatch == '///':
+        pitch = 4.032
+        lines = []
+        for offset in np.arange(pitch, bounds.width + bounds.height, pitch):
+            start = bounds.width - offset
+            left = max(start, 0)
+            right = min(start + bounds.height, bounds.width)
+            lines.append(
+                [(bounds.x0 + x, bounds.y0 + x - start) for x in (left, right)]
+            )
+        pattern = LineCollection(lines, colors=color, linewidths=0.72)
+    else:
+        pitch, radius = 3.888, 0.756
+        dots = [
+            Circle((x, y), radius)
+            for row, y in enumerate(np.arange(bounds.y0 + pitch, bounds.y1 + radius, pitch))
+            for x in np.arange(bounds.x0 + (row % 2) * pitch / 2, bounds.x1 + radius, pitch)
+        ]
+        pattern = PatchCollection(dots, facecolor=color, edgecolor='none')
+    pattern.set_transform(points_to_display)
+    pattern.set_clip_path(bar)
+    pattern.set_zorder(zorder + 0.1)
+    axes.add_collection(pattern, autolim=False)
+    outline = Rectangle(
+        bar.get_xy(), bar.get_width(), bar.get_height(), fill=False,
+        edgecolor=color, linewidth=bar.get_linewidth(), zorder=zorder + 0.2,
+    )
+    axes.add_patch(outline)
 
 
 def draw(data, source_sha, output):
@@ -66,6 +92,7 @@ def draw(data, source_sha, output):
     bar_positions = [0, 1, 2, 3.5, 4.5]
     bars = []
     bar_artists = []
+    patterned_bars = []
     for j, (group, method, label, color, ls, lw, hatch, marker) in enumerate(STYLES):
         c = groups[group][method]
         x = np.arange(1, 151)
@@ -98,13 +125,14 @@ def draw(data, source_sha, output):
             bx,
             value,
             width=0.62,
-            color=plt.matplotlib.colors.to_rgba(color, 0.15),
+            color=BAR_FILLS[color],
             edgecolor=color,
             linewidth=0.7,
-            hatch=hatch,
             clip_on=True,
         )[0]
         bar_artists.append(artist)
+        if hatch:
+            patterned_bars.append((artist, hatch, color))
         bars.append(dict(group=group, method=method, aer_pct=value))
     axis_style(ax, '(a) Receiver iteration', [1, 50, 100, 150])
     ax.set_xlim(1, 150)
@@ -151,15 +179,17 @@ def draw(data, source_sha, output):
         if value is None:
             inset.text(j, inset_upper * 0.1, 'N/A', ha='center', fontsize=6)
             continue
-        inset.bar(
+        artist = inset.bar(
             j,
             value,
             width=0.55,
-            color=plt.matplotlib.colors.to_rgba(RED, 0.15),
+            color=BAR_FILLS[RED],
             edgecolor=RED,
             linewidth=0.6,
-            hatch=STYLES[j][6],
-        )
+        )[0]
+        hatch = STYLES[j][6]
+        if hatch:
+            patterned_bars.append((artist, hatch, RED))
         inset_labels.append(
             inset.annotate(
                 '0' if value == 0 else rounded(value, 3),
@@ -174,6 +204,8 @@ def draw(data, source_sha, output):
         )
     for spine in inset.spines.values():
         spine.set_linewidth(0.5)
+    for artist, hatch, color in patterned_bars:
+        draw_bar_pattern(artist, hatch, color)
 
     # Identify the first two bars, then connect to the inset.
     # This is a group highlight; the inset's own y axis specifies its numeric range.
@@ -239,7 +271,7 @@ def draw(data, source_sha, output):
         if b.get_height() > 0
     ), 'Inset hides a main bar'
     assert plt.rcParams['pdf.fonttype'] == 42 and all(l.get_clip_on() for l in ax.lines)
-    name = 'ablation_combined'
+    name = 'convergence'
     pdf = output / (name + '.pdf')
     fig.savefig(pdf)
     plt.close(fig)

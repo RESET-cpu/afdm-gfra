@@ -15,8 +15,8 @@ Third-party components retain their own notices and terms. In particular:
 - Manuscripts, cited publications, and figure source artwork are separate
   from the software. Their inclusion does not imply that the project's
   original code or third-party publications have an MIT license.
-- Downloaded third-party paper PDFs are excluded. The system and receiver
-  diagram renderers accept the cited source artwork through `--reference`.
+- The bundled diagrams use the artwork adapted for the manuscript. Downloaded
+  third-party papers are excluded.
 
 The project-wide licensing decision remains pending. No new MIT or other
 open-source grant has been applied to the authors' original work.

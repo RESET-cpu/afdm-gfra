@@ -20,6 +20,12 @@ The `assets` command verifies the shipped weights. See `python run_experiments.p
 python run_experiments.py plot --figure snr_comparison --input results/04_jadce_performance/snr/summary.json --output results/snr_preview
 ```
 
+The experimental plots use Times New Roman. The system and receiver artwork is bundled. The receiver diagram draws its channel panels from the saved example.
+
+```sh
+python run_experiments.py plot --figure learned_receiver --input results/01_channel_denoising_performance/scene000_example.npz --output results/receiver_preview
+```
+
 ## Training
 
 The pretrained weights suffice for the paper experiments. [`training-assets/`](training-assets) contains the STMP initializations, training records, bank moments, and scene identities. To rerun training, supply the matching `train_channel.npy` and `validation_channel.npy` in `training-assets/bank/`. Their hashes are recorded in [`models/prior.json`](models/prior.json).

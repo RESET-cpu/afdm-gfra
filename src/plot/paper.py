@@ -131,10 +131,7 @@ def saved_nmse(raw, cfg):
 def draw(name, raw, cfg):
     """Draw a paper figure from its saved rows and plotting configuration."""
     configure()
-    section = figure_module(name)
-    if name == 'convergence':
-        return section.draw_legacy(raw, cfg)
-    return section.draw(name, raw, cfg)
+    return figure_module(name).draw(name, raw, cfg)
 
 
 def validate(fig, curves, cfg):
@@ -209,11 +206,10 @@ def main(argv=None):
     parser.add_argument(
         '--input',
         type=Path,
-        help='Saved summary JSON; receiver schematic uses its illustrative NPZ',
+        help='Saved summary JSON or the receiver example NPZ',
     )
-    parser.add_argument(
-        '--reference', type=Path, help='Source artwork PDF, required for system/receiver schematics'
-    )
+    # Keep existing diagram commands working now that the artwork is bundled.
+    parser.add_argument('--reference', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--output', type=Path, help='New output directory')
     args = parser.parse_args(argv)
     if args.list:
@@ -228,16 +224,14 @@ def main(argv=None):
         from plot import diagrams
 
         diagrams.configure()
-        if args.figure != 'factor_graph' and args.reference is None:
-            parser.error('--reference is required')
         if args.figure == 'learned_receiver' and args.input is None:
             parser.error('--input is required')
         if args.figure == 'system_multiframe':
-            doc = diagrams.system(args.reference)
+            doc = diagrams.system()
         elif args.figure == 'factor_graph':
             doc = diagrams.factor()
         else:
-            doc = diagrams.receiver(args.input, args.reference)
+            doc = diagrams.receiver(args.input)
         doc.subset_fonts()
         doc.save(args.output / (args.figure + '.pdf'), garbage=4, deflate=True)
         doc.close()
