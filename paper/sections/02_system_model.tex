@@ -17,11 +17,11 @@ each remaining fixed throughout a transmission block.
 Moreover, during each block, active devices share the same time--frequency resources
 to transmit pilots without GNSS assistance or device-side delay and Doppler
 precompensation.
-At the receiver, the satellite compensates the common delay
-$\tau_{\rm c}=d_0/c$ shared across the beam footprint, where $d_0$ is the
-shortest satellite-to-ground distance within the beam and $c$ is the speed
-of light (Fig.~\ref{fig:system-multiframe}), leaving large differential
-delays and uncompensated Doppler shifts at the receiver.
+The satellite compensates for the common propagation delay
+$\tau_{\rm c}=d_0/c$, where $d_0$ is the shortest satellite-to-ground
+distance within the beam footprint and $c$ is the speed of light
+(Fig.~\ref{fig:system-multiframe}). The received signals thus exhibit
+device-dependent differential delays and Doppler shifts.
 
 \begin{figure}[!hb]
 \centering
@@ -36,10 +36,10 @@ transmission.}
 High LEO satellite mobility and multipath propagation induce doubly
 dispersive TSLs \cite{shen2025,huang2026,li2023}, which we model via the
 time-varying channel impulse response.
-For stationary terrestrial devices, the long satellite-to-ground distance
-leads to a small angular spread across multipath components; hence, all
-$L_k$ physical paths of device $k$ share a common Doppler shift $\nu_k$ and
-a common array response vector $\mathbf a_k$.
+Owing to the long satellite-to-ground distance, the angular spread among
+the propagation paths of a stationary device is small. We therefore assume
+that all $L_k$ paths of device $k$ share a common Doppler shift $\nu_k$
+and a common array response vector $\mathbf a_k$.
 Moreover, we assume that the channel in the delay--Doppler domain remains
 approximately constant over the $Q$ frames of a transmission block.
 Then, taking the start of the block as $t_{\rm c}=0$, the channel impulse
@@ -69,14 +69,11 @@ denote the corresponding directional cosines.
 \subsection{Transmission Scheme}
 \label{sec:transmission-scheme}
 
-To handle large differential delays and Doppler shifts while accumulating
-pilot observations across frames, we propose a multi-frame AFDM
-transmission scheme in which each active device transmits known pilots over
-$Q$ consecutive frames within a transmission block
-(Fig.~\ref{fig:system-multiframe}).
-Each frame undergoes $N$-subcarrier AFDM modulation and demodulation
-independently, keeping the per-device effective channel at the single-frame
-dimension while allowing joint multi-frame processing.
+In the proposed multi-frame AFDM transmission scheme, each active device
+transmits pilots over $Q$ consecutive frames (Fig.~\ref{fig:system-multiframe}).
+AFDM modulation and demodulation are performed independently in each frame
+using $N$ chirp subcarriers. The resulting observations are jointly processed
+across frames to estimate a single effective channel matrix per device.
 Specifically, in frame $q\in\{0,\ldots,Q-1\}$, device $k$ transmits the
 pilot vector $\mathbf p_{qk}\in\mathbb C^N$ with energy
 $\|\mathbf p_{qk}\|^2=E_p$.
@@ -89,34 +86,34 @@ $\mathbf p_{qk}$ is mapped to the time-domain samples
 \end{equation}
 where $t=0,\ldots,N-1$, and $c_1$ and $c_2$ are AFDM modulation
 parameters.
-A chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples is prepended to
-each frame. The CPP duration covers the maximum differential delay, i.e.,
-$N_{\rm CPP}T_s\geq\max_{k,\ell}\tau_{k\ell}$, where $T_s=1/(N\Delta f)$ is
-the sampling interval and $\Delta f$ denotes the subcarrier spacing.
-The duration of an AFDM frame with CPP is $T_{\rm frame}=(N+N_{\rm CPP})T_s$.
-To model fractional delays and differential delays spanning multiple
-periods, we extend the continuous-time AFDM waveform across the full prefix
-by applying the chirp-periodic property~\cite{bemani2023thesis} one
-period at a time.
-At time $\xi T_s$ relative to the first sample after CPP removal in frame
-$q$, the normalized waveform is $\sum_{n=0}^{N-1}[\mathbf p_{qk}]_n\varphi_n(\xi)$
-for $-N_{\rm CPP}\leq\xi<N$, with basis functions
+Let $\Delta f$ denote the subcarrier spacing and $T_s=1/(N\Delta f)$ the
+sampling interval. A chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples
+is prepended to each frame, with $N_{\rm CPP}T_s\geq\max_{k,\ell}\tau_{k\ell}$
+to cover the maximum differential delay. The resulting frame duration is
+$T_{\rm frame}=(N+N_{\rm CPP})T_s$.
+To account for fractional delays, we use the continuous-time AFDM waveform
+in~\cite{bemani2023thesis} and extend it over the entire CPP by successively
+applying the chirp-periodic property. Let $\xi T_s$ denote the time relative
+to the start of the useful part of frame $q$. The normalized transmit
+waveform of device $k$ is $\sum_{n=0}^{N-1}[\mathbf p_{qk}]_n\varphi_n(\xi)$
+for $-N_{\rm CPP}\leq\xi<N$, where the $n$th chirp subcarrier is given by
 \begin{equation}
  \varphi_n(\xi)=\frac{1}{\sqrt N}
- e^{\mathrm j2\pi[c_2n^2+c_1\xi^2+nw_\xi/N-\zeta_n(w_\xi)w_\xi]},
+ e^{\mathrm j2\pi[c_2n^2+c_1\xi^2+nw_\xi/N-\zeta_n(w_\xi)w_\xi]}.
  \label{eq:continuous-waveform}
 \end{equation}
-where $w_\xi=\langle\xi\rangle_N$,
-$\langle x\rangle_N=x-N\lfloor x/N\rfloor$,
-$\zeta_n(w)=\lfloor2c_1w+n/N\rfloor$, and $2Nc_1\in\mathbb N_+$.
+Here, $w_\xi=\langle\xi\rangle_N$, with
+$\langle x\rangle_N=x-N\lfloor x/N\rfloor$, and
+$\zeta_n(w)=\lfloor2c_1w+n/N\rfloor$ accounts for the frequency wrapping
+of the $n$th chirp subcarrier within the useful symbol interval.
+We choose $2Nc_1\in\mathbb N_+$.
 Sampling at $\xi=0,\ldots,N-1$ recovers \eqref{eq:afdm-time-signal}.
 
-After propagation through the channel in \eqref{eq:physical-channel}, the
-receiver removes the CPP from each frame so that useful sample
-$t\in\{0,\ldots,N-1\}$ of frame $q$ corresponds to the block time
-$t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$.
-Demodulation is then performed on each receive antenna via the discrete
-affine Fourier transform (DAFT) matrix
+The satellite samples the received signal at intervals of $T_s$ and
+discards the CPP of each frame. The $t$th useful sample of frame $q$ is
+taken at $t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$, $t=0,\ldots,N-1$.
+At each receive antenna, the $N$ useful samples are demodulated using the
+discrete affine Fourier transform (DAFT) matrix
 \begin{equation}
  \mathbf F_{\rm A}
  =\left[\frac{1}{\sqrt N}e^{-\mathrm j2\pi(c_2r^2+rt/N+c_1t^2)}
@@ -197,14 +194,15 @@ Equation~\eqref{eq:effective-pilot} follows by absorbing this factor into
 each pilot row.
 \end{IEEEproof}
 
-Note that Proposition~\ref{prop:multiframe-channel} holds the slowly varying
-delay--Doppler parameters constant within each block.
-For a circular orbit and a terrestrial device in the orbital plane at initial
-elevation $50^\circ$, Table~\ref{tab:simulation-parameters} with $Q=16$ yields
-a block duration of $11.73$~ms and Doppler and delay variations of
-approximately $3.33$~Hz and $0.174~\mu$s ($<0.1T_s$), while retaining the
-initial Doppler shift causes a phase deviation of approximately $0.123$~rad
-at the block end.
+To illustrate the quasi-static channel assumption in
+Proposition~\ref{prop:multiframe-channel}, consider a terrestrial device in
+the orbital plane of a satellite in a circular orbit, with an initial
+elevation angle of $50^\circ$. With the parameters in
+Table~\ref{tab:simulation-parameters} and $Q=16$, the transmission block
+spans $11.73$~ms. Over this interval, the Doppler shift and propagation
+delay vary by approximately $3.33$~Hz and $0.174~\mu$s ($<0.1T_s$),
+respectively. Approximating the Doppler shift by its initial value yields
+a phase deviation of approximately $0.123$~rad at the end of the block.
 
 Furthermore, \eqref{eq:channel} contains $MN^2$ coefficients per device,
 compared with $MLN^2$ entries in the multi-frame OTFS tensor
@@ -243,6 +241,10 @@ underdetermined when $Q<KN$.
 Based on the MMV model \eqref{eq:mmv}, we aim to jointly detect the active devices $\{\alpha_k\}_{k=1}^K$ and
 estimate their effective channels $\{\mathbf X_k\}_{k=1}^K$ from $\mathbf Y$
 under a Bayesian inference framework.
+For Bayesian inference, we treat $\mathbf A$ and $\sigma^2$ as fixed and
+omit them from the conditioning arguments for brevity.
+Section~\ref{sec:frontend} describes how the receiver estimates the noise
+variance and any unknown inter-frame phases.
 Assuming that the pairs $(\mathbf H_k,\alpha_k)$ are independent across
 devices and that $\mathbf H_k$ is independent of $\alpha_k$, the joint
 posterior distribution factorizes as
@@ -269,10 +271,11 @@ Directly evaluating these posterior marginals from
 \eqref{eq:working-posterior} faces three challenges.
 First, the $K$ device blocks are coupled through the underdetermined linear
 model \eqref{eq:mmv}, making exact marginalization intractable.
-Second, fractional delays and Doppler shifts spread path energy across chirp
-subcarriers within each active $\mathbf H_k$, so $p(\mathbf H_k)$ lacks a
-simple analytical or element-wise factorized form and high-dimensional
-integration over $D=MN^2$ coupled coefficients is intractable.
+Second, fractional delays and Doppler shifts spread the energy of each
+path across multiple chirp subcarriers. The resulting channel coefficients
+depend on the same underlying path parameters, making it difficult to
+characterize their joint distribution analytically and evaluate the
+posterior moments over $D=MN^2$ coupled coefficients.
 Third, unknown inter-frame phases $\{\beta_k\}_{k=1}^K$ must be estimated to
 form $\mathbf A$ in \eqref{eq:mmv}.
 Sections~\ref{sec:algorithm}--\ref{sec:overall} address these three challenges
