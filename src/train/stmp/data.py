@@ -137,8 +137,9 @@ def build_bank(configuration, destination, configuration_path):
                  working_prior_conditions_on_receiver_geometry=False,
                  receiver_information_scope='Known phase operator and supplied received-power noise variance; same for all methods',
                  warning_count=len(caught), warning_examples=list(dict.fromkeys(str(w.message) for w in caught))[:5])
-    write_json(destination/'prior_definition.json', prior)
+    prior_path = destination/'prior_definition.json'
+    write_json(prior_path, prior)
     write_json(destination/'status.json', dict(status='COMPLETE', pid=os.getpid(), updated_unix=time.time(),
-                                              prior_definition=str(ROOT/cfg['prior_definition'])))
-    print(json.dumps(dict(status='COMPLETE', prior_definition=str(destination/'prior_definition.json')), ensure_ascii=False), flush=True)
+                                              prior_definition=str(prior_path)))
+    print(json.dumps(dict(status='COMPLETE', prior_definition=str(prior_path)), ensure_ascii=False), flush=True)
     return prior

@@ -25,9 +25,10 @@ from receiver.gp_mp.covariance import Covariance
 from receiver.gp_mp.operators import Spectral
 from train.stmp.auxiliary import Trainer as OriginalTrainer
 from train.stmp.auxiliary import atomic_json, atomic_torch, cpu_state, draw_queries
+from train.stmp.common import relative
 from train.scores.cuda_graph_auxiliary import AuxiliaryGraph, activity_forward, query_parts
 from train.scores.runtime import capture_device_rng, restore_device_rng
-from .data import assets
+from .data import assets, bank_file
 from receiver.gp_mp.model import load_checkpoint
 
 DEFAULT = ROOT/'src/configs/training/gp_mp_activity.json'
@@ -83,7 +84,8 @@ def prepare(cfg, out):
     original_path = repository_path(cfg['original_training'])
     if sha256(original_path) != cfg['original_training_sha256']:
         raise ValueError('Original activity specification changed')
-    original = read(original_path)['configuration']['activity']
+    original_config = read(original_path)['configuration']
+    original = original_config['activity']
     for key in ('seed', 'validation_seed', 'batch_size', 'microbatch_size', 'learning_rate',
                 'minimum_learning_rate', 'ema_decay', 'gradient_clip', 'checkpoint_seconds',
                 'maximum_epochs', 'minimum_epochs', 'validation_patience', 'training_class_prior'):
@@ -99,7 +101,7 @@ def prepare(cfg, out):
     prior = read(prior_path)
     if (prior['train_samples'], prior['validation_samples'], prior['shape'], prior['noise_support']) != (50000, 5000, [16,16,16], [.001,100.]):
         raise ValueError('Original full channel bank and noise support required')
-    moments = repository_path(read(original_path)['configuration']['moments_file'])
+    moments = bank_file(cfg, original_config['moments_file'])
     if sha256(moments) != prior['moments_sha256']:
         raise ValueError('Prior moments changed')
     out.mkdir(parents=True, exist_ok=True)
@@ -127,9 +129,9 @@ def prepare(cfg, out):
         source_paths.extend(directory.rglob('*.py'))
     sources = {p.relative_to(ROOT).as_posix(): sha256(p) for p in sorted(set(source_paths))}
     specification = dict(schema=cfg['schema'], configuration=cfg,
-        data_paths={k: str(v.relative_to(ROOT)) for k,v in paths.items()}, data_hashes=data_hashes,
-        prior_definition=str(prior_path.relative_to(ROOT)), prior_definition_sha256=sha256(prior_path),
-        moments_file=str(moments.relative_to(ROOT)), moments_sha256=sha256(moments),
+        data_paths={k: relative(v) for k, v in paths.items()}, data_hashes=data_hashes,
+        prior_definition=relative(prior_path), prior_definition_sha256=sha256(prior_path),
+        moments_file=relative(moments), moments_sha256=sha256(moments),
         initialization_sha256=sha256(initial_path), initialization='random', pretrained_classifier=None,
         source_hashes=sources, protected=protected)
     spec_path = out/'specification.json'

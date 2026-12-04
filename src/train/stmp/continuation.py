@@ -11,14 +11,22 @@ from fileio import write_json
 from train.stmp.common import resolve
 
 
-def import_first(configuration, output, specification_hash, device):
-    settings = configuration['first']
-    source = settings['continuation']
-    paths = {key: resolve(source[key]) for key in
-             ('checkpoint', 'specification', 'best_checkpoint', 'baseline')}
+CONTINUATION_FILES = ('checkpoint', 'specification', 'best_checkpoint', 'baseline')
+
+
+def verify_continuation(source):
+    paths = {key: resolve(source[key]) for key in CONTINUATION_FILES}
     for key, path in paths.items():
         if sha256(path) != source[key+'_sha256']:
             raise ValueError('First continuation source changed: ' + key)
+    return paths
+
+
+def import_first(configuration, output, specification_hash, device):
+    settings = configuration['first']
+    source = settings['continuation']
+    paths = verify_continuation(source)
+    for path in paths.values():
         if Path(output).resolve() in path.resolve().parents:
             raise ValueError('First continuation source overlaps its output')
     parent = json.loads(paths['specification'].read_text())

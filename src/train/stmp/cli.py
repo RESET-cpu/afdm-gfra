@@ -22,8 +22,23 @@ from train.stmp.common import resolve
 from train.stmp.common import source_hashes
 from train.stmp.common import training_record
 from train.stmp.common import with_output
+from train.stmp.continuation import CONTINUATION_FILES
+from train.stmp.continuation import verify_continuation
 from train.stmp.data import build_bank
 from train.stmp.first import SharedFirstTrainer
+
+
+def missing_assets(config):
+    references = [config['prior_definition'], config['moments_file'], *config['data_files'].values()]
+    references.extend(config[stage]['initial_checkpoint'] for stage in ('first', 'second', 'activity'))
+    for stage in ('first', 'second'):
+        references.extend(config[f'{stage}_{key}'] for key in
+                          ('checkpoint', 'training_record', 'training_specification'))
+    continuation = config['first'].get('continuation')
+    if continuation:
+        references.extend(continuation[key] for key in CONTINUATION_FILES)
+    paths = map(resolve, references)
+    return [relative(path) for path in paths if not path.is_file()]
 
 
 def inspect_assets(config, prior):
@@ -36,6 +51,9 @@ def inspect_assets(config, prior):
             raise ValueError('Initialization checkpoint changed: ' + stage)
     auxiliary.first_record(config)
     teachers = {stage: training_record(config, stage)['weight_sha256'] for stage in ('first', 'second')}
+    continuation = config['first'].get('continuation')
+    if continuation:
+        verify_continuation(continuation)
     return dict(status='PASS', samples={s:len(a) for s,a in data.items()},
                 initialization_sha256=checkpoints, selected_teacher_sha256=teachers)
 
@@ -115,19 +133,26 @@ def main(argv=None):
     parser.add_argument('--prior', type=Path, help='Explicit replacement prior for a newly generated bank.')
     parser.add_argument('--data-dir', type=Path, help='Directory containing matching physical banks and moments.')
     parser.add_argument('--device', choices=('cpu', 'mps', 'cuda'))
-    parser.add_argument('--inspect', action='store_true', help='Read recipe and prior without training.')
-    parser.add_argument('--check-assets', action='store_true', help='Hash-check banks, initial weights and teacher records.')
+    parser.add_argument('--inspect', action='store_true', help='Show recipe settings and missing input files.')
+    parser.add_argument('--check-assets', action='store_true', help='Verify training inputs without training.')
     args = parser.parse_args(argv)
     config = load_recipe(args.config, prior_path=args.prior, data_directory=args.data_dir, device=args.device)
     if args.inspect or args.check_assets:
+        stages = ('first', 'second', 'activity')
+        missing = missing_assets(config)
         report = dict(status='INSPECTED', configuration=relative(args.config),
-                      stages=['first', 'second', 'activity'], runtime=config['runtime'],
+                      prior_definition=config['prior_definition'],
+                      stages=stages, epochs={s: config[s]['maximum_epochs'] for s in stages},
+                      runtime=config['runtime'],
                       samples={s:config['bank'][s+'_samples'] for s in ('train', 'validation')},
-                      optimizer_updates=0)
+                      missing_files=missing, optimizer_updates=0)
         if args.check_assets:
-            report['assets'] = inspect_assets(config, load_prior(config))
+            if missing:
+                report['status'] = 'MISSING_ASSETS'
+            else:
+                report['assets'] = inspect_assets(config, load_prior(config))
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 0
+        return 2 if args.check_assets and missing else 0
     if args.stage is None or args.output is None:
         parser.error('--stage and --output are required for data generation or training')
     prior = None if args.stage == 'data' else load_prior(config)

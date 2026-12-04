@@ -1,8 +1,20 @@
 """Verify the shared STMP prior bank before white-noise training."""
 import json
+from pathlib import Path
+
 import numpy as np
-from workspace import ROOT, repository_path
+
+from workspace import repository_path
 from fileio import sha256
+from train.stmp.common import relative
+
+
+def bank_file(config, reference):
+    path = Path(reference.replace('\\', '/'))
+    if 'bank_dir' in config:
+        return repository_path(config['bank_dir']) / path.name
+    return repository_path(path)
+
 
 def assets(config):
     binding = json.loads(repository_path(config['base_config']).read_text(encoding='utf-8'))
@@ -13,8 +25,8 @@ def assets(config):
     checkpoint = repository_path(binding['first_checkpoint'])
     if sha256(checkpoint) != binding['first_checkpoint_sha256']:
         raise ValueError('Frozen first-score hash changed')
-    paths = {s: repository_path(prior['data_files'][s]) for s in ('train', 'validation')}
-    ids = {s: repository_path(prior['dataset_identities'][s]['identities_path']) for s in paths}
+    paths = {s: bank_file(config, prior['data_files'][s]) for s in ('train', 'validation')}
+    ids = {s: bank_file(config, prior['dataset_identities'][s]['identities_path']) for s in paths}
     records = {}
     for s in paths:
         for p, expected in ((paths[s], prior['sample_files_sha256'][s]),
@@ -22,7 +34,7 @@ def assets(config):
             actual = sha256(p)
             if actual != expected:
                 raise ValueError('Dataset hash changed: '+str(p))
-            records[str(p.relative_to(ROOT))] = actual
+            records[relative(p)] = actual
     identities = {s: np.load(ids[s], allow_pickle=False) for s in ids}
     if np.intersect1d(identities['train'][:, 0], identities['validation'][:, 0]).size:
         raise ValueError('Train/validation scenes overlap')

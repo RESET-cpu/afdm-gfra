@@ -21,6 +21,7 @@ from networks.score import load_direct_checkpoint
 from train.stmp.first import learning_rate
 from train.scores.trainer import cpu_state
 from train.scores.runtime import capture_device_rng, restore_device_rng
+from train.stmp.common import relative
 from receiver.gp_mp.model import PreconditionedMean as PreconditionedScore
 from .data import assets
 from .batches import (draw_arrays, raw_output, loss_from_raw, mean_from_raw,
@@ -83,7 +84,7 @@ def prepare(config, config_path):
             matmul_allow_tf32=torch.backends.cuda.matmul.allow_tf32),
         source_sha256={str(p.relative_to(ROOT)):sha256(p) for p in source_files()},
         prior_definition_sha256=binding['prior_definition_sha256'],
-        original_specification='result/runs/proposed_50000_cuda_graph_20261018/model/first/specification.json',
+        original_training=relative(original),
         validation_scope='Same 5000 internal validation samples in 1250 scenes, not the separate 1000-scene performance experiment.',
         matched_settings=list(fixed), planned_optimizer_steps=math.ceil(50000/64)*200)
     out.mkdir(parents=True, exist_ok=True)
