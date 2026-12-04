@@ -1,10 +1,9 @@
 \section{Learning Channel Denoising and Activity Detection}
 \label{sec:learning}
 
-In Section~\ref{sec:joint-denoising}, the channel prior $p(\mathbf H_k)$
-lacks a closed-form expression; we therefore learn
-the channel denoiser and binary classifier offline from channel
-samples drawn from $p(\mathbf H)$.
+The channel prior $p(\mathbf H_k)$ in Section~\ref{sec:joint-denoising}
+has no closed-form expression. We therefore train the channel denoiser and
+binary classifier offline using samples drawn from $p(\mathbf H)$.
 
 \subsection{Channel Mean Estimation with a Score-Based Generative Prior}
 \label{sec:score-denoising}
@@ -45,7 +44,7 @@ cannot be evaluated directly for training.
 To circumvent this difficulty, denoising score matching \cite{vincent2011}
 replaces $\nabla_{\mathbf r}\log p_{1,v}(\mathbf r)$ with the known
 conditional Gaussian score \mbox{$-2(\mathbf r-\mathbf h)/v$} under
-\eqref{eq:training-query}, preserving the same optimal minimizer.
+\eqref{eq:training-query} without changing the minimizer of the training objective.
 Weighting the resulting objective by $v/(4D)$ leads to the training loss
 \begin{equation}
  \mathcal L_{\rm ch}(\theta)=
@@ -167,8 +166,8 @@ $(\mathbf R,v)$; for the balanced training distribution, the logit
 $\log[p_{1,v}(\mathbf R)/p_{0,v}(\mathbf R)]$ in \eqref{eq:activity-log-odds}
 therefore minimizes \eqref{eq:classifier-loss}.
 
-Substituting the trained classifier output into \eqref{eq:activity-log-odds} yields the
-activity update
+Substituting the trained classifier output into \eqref{eq:activity-log-odds},
+we obtain
 \begin{equation}
  p_k=\sigmoid\!\left(\logit p+z_\phi(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri},\mathbf H_k^{\rm post})\right),
  \label{eq:activity-probability}
@@ -179,8 +178,8 @@ For comparison, let
 $(\mathbf H^{\rm ext},\tau^{\rm ext})$ be the site parameters obtained from
 \eqref{eq:site-update}--\eqref{eq:site-mean} for input $(\mathbf R,v)$,
 posterior mean $\mathbf H^{\rm post}$, and variance $\tau^{\rm post}\in(0,v)$.
-Approximating the channel prior by this Gaussian site yields the Gaussian
-activity update used in STMP \cite{cai2026}
+With this Gaussian approximation to the channel prior, the activity
+update used in STMP~\cite{cai2026} is given by
 \begin{equation}
  \begin{aligned}
  p_{\rm G}(\mathbf R,v)&=\sigmoid\!\Bigg(\logit p
@@ -216,8 +215,8 @@ The true likelihood ratio is
 $p_{1,v}(\mathbf0)/p_{0,v}(\mathbf0)=\E[B^D]$, whereas
 substituting $\mathbf H^{\rm post}=\mathbf0$ and $\tau^{\rm post}=\tau_0$ into
 \eqref{eq:gaussian-activity} yields the approximate likelihood ratio
-$(1-\tau_0/v)^D$. Taking logarithms yields
-\eqref{eq:gaussian-activity-bias}.
+$(1-\tau_0/v)^D$. Equation~\eqref{eq:gaussian-activity-bias} follows by
+taking logarithms.
 The strict inequality follows from Jensen's inequality applied to the
 nonconstant random variable $B^D$ and the strictly convex function
 $x\mapsto x^{1+1/D}$.

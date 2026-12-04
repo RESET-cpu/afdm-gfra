@@ -89,8 +89,8 @@ $\mathbf p_{qk}$ is mapped to the time-domain samples
 \end{equation}
 where $t=0,\ldots,N-1$, and $c_1$ and $c_2$ are AFDM modulation
 parameters.
-Then, a chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples is prepended to each
-frame with duration covering the maximum differential delay, i.e.,
+A chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples is prepended to
+each frame. The CPP duration covers the maximum differential delay, i.e.,
 $N_{\rm CPP}T_s\geq\max_{k,\ell}\tau_{k\ell}$, where $T_s=1/(N\Delta f)$ is
 the sampling interval and $\Delta f$ denotes the subcarrier spacing.
 The duration of an AFDM frame with CPP is $T_{\rm frame}=(N+N_{\rm CPP})T_s$.
@@ -162,15 +162,14 @@ For $q=0,\ldots,Q-1$, the effective channel in frame $q$ satisfies
 \end{equation}
 where $\beta_k\equiv2\pi\nu_kT_{\rm frame}\pmod{2\pi}$
 and $\beta_k\in[-\pi,\pi)$.
-Stacking the pilot vectors of device $k$ as
-$\mathbf P_k=[\mathbf p_{0k},\ldots,\mathbf p_{Q-1,k}]^{\mathsf T}\in\mathbb C^{Q\times N}$
-and absorbing the inter-frame phase rotations into the pilots yields the
-effective pilot matrix
+Let $\mathbf P_k=[\mathbf p_{0k},\ldots,\mathbf p_{Q-1,k}]^{\mathsf T}\in\mathbb C^{Q\times N}$
+denote the pilot matrix of device $k$. After incorporating the inter-frame
+phase rotations, the effective pilot matrix is given by
 \begin{equation}
  \mathbf A_k=\diag\{e^{\mathrm jq\beta_k}\}_{q=0}^{Q-1}\mathbf P_k.
  \label{eq:effective-pilot}
 \end{equation}
-Collecting all devices yields $\mathbf P=[\mathbf P_1,\ldots,\mathbf P_K]$
+For all $K$ devices, define $\mathbf P=[\mathbf P_1,\ldots,\mathbf P_K]$
 and $\mathbf A=[\mathbf A_1,\ldots,\mathbf A_K]$, both in
 $\mathbb C^{Q\times KN}$.
 These relations accommodate fractional delays and Doppler shifts without
@@ -184,18 +183,18 @@ $\xi=t-d$. By \eqref{eq:continuous-waveform}, the delayed basis sample
 $\varphi_n(\xi)=e^{\mathrm j2\pi c_1(\xi^2-w_\xi^2)}\varphi_n(w_\xi)$
 retains the CPP phase even when the delay spans several periods.
 Setting $g_{k\ell}=1$ and applying the Doppler shift and DAFT yields
-\eqref{eq:path-operator-system}. The weighted sum over paths in
-\eqref{eq:physical-channel} then yields the effective channel in
-\eqref{eq:channel}.
+\eqref{eq:path-operator-system}. Summing the path responses with weights
+$g_{k\ell}$ as in \eqref{eq:physical-channel}, we obtain \eqref{eq:channel}.
 In frame $q$, the useful samples start at
 $N_{\rm CPP}T_s+qT_{\rm frame}$, so that
 \begin{equation*}
  \mathbf G\!\left(d,\nu_k;N_{\rm CPP}+\frac{qT_{\rm frame}}{T_s}\right)
  =e^{\mathrm jq\beta_k}\mathbf G(d,\nu_k;N_{\rm CPP}).
 \end{equation*}
-Since all paths of device $k$ share $\nu_k$, this phase factor can be
-taken outside the path sum, yielding \eqref{eq:twc-frame-channel}.
-Absorbing it into each pilot row yields \eqref{eq:effective-pilot}.
+Since all paths of device $k$ share $\nu_k$, the phase factor is common
+to all terms in the path sum, which proves \eqref{eq:twc-frame-channel}.
+Equation~\eqref{eq:effective-pilot} follows by absorbing this factor into
+each pilot row.
 \end{IEEEproof}
 
 Note that Proposition~\ref{prop:multiframe-channel} holds the slowly varying

@@ -82,10 +82,9 @@ $\CN(\mathbf x_j;\mathbf x_{j,\mathsf A}^{\rm post},v_{\mathsf A}^{\rm post}\I_{
 and preserves an additive white Gaussian noise (AWGN) form for the message
 passed to the joint denoiser.
 
-Next, to forward only the new information contributed by the observations
-$\mathbf Y$ without reusing the prior from the joint denoiser, we divide
-the projected Gaussian belief by the incoming prior message, yielding the
-extrinsic variance and mean:
+To obtain the extrinsic message, we divide the projected Gaussian belief
+by the prior message from the joint denoiser. The extrinsic variance and
+mean are given by
 \begin{align}
  v_{\mathsf A}^{\rm ext}
  &=\bigl[(v_{\mathsf A}^{\rm post})^{-1}-(v_{\mathsf A}^{\rm pri})^{-1}\bigr]^{-1},
@@ -95,9 +94,10 @@ extrinsic variance and mean:
        -\frac{\mathbf X_{\mathsf A}^{\rm pri}}{v_{\mathsf A}^{\rm pri}}\right).
  \label{eq:linear-extrinsic-mean}
 \end{align}
-Finally, partitioning $\mathbf X_{\mathsf A}^{\rm ext}$ into per-device blocks
-$\mathbf X_{k,\mathsf A}^{\rm ext}$ yields the prior messages to the joint
-denoiser: $\mathbf X_{k,\mathsf B}^{\rm pri}=\mathbf X_{k,\mathsf A}^{\rm ext}$
+We partition $\mathbf X_{\mathsf A}^{\rm ext}$ into per-device blocks
+$\mathbf X_{k,\mathsf A}^{\rm ext}$. The prior messages to the joint
+denoiser are then specified by
+$\mathbf X_{k,\mathsf B}^{\rm pri}=\mathbf X_{k,\mathsf A}^{\rm ext}$
 and $v_{\mathsf B}^{\rm pri}=v_{\mathsf A}^{\rm ext}$.
 
 \subsection{Joint Denoising}
@@ -205,8 +205,8 @@ requires integrating over $p(\mathbf H)$.
 
 Combining the Gaussian belief $(\mathbf H_k^{\rm post},\tau^{\rm post})$ under
 $\alpha_k=1$ with $p_k\approx p^\star(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$
-yields a Bernoulli--Gaussian belief for $\mathbf X_k$; applying Gaussian
-projection by matching its first and second moments yields
+gives a Bernoulli--Gaussian belief for $\mathbf X_k$. Matching its first
+and second moments, we obtain the projected Gaussian belief
 $\CN(\vect(\mathbf X_k);\allowbreak\vect(\mathbf X_{k,\mathsf B}^{\rm post}),v_{\mathsf B}^{\rm post}\I_D)$,
 with mean
 \begin{equation}

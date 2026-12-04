@@ -3,25 +3,22 @@
 
 % Included in both manuscript versions on 2026-11-03 at the author's request.
 We investigated GNSS-independent GFRA for LEO satellite IoT systems without
-device-side time and frequency precompensation. The proposed multi-frame
-AFDM scheme represents effective channels via a common matrix with
-Doppler-induced phase rotations, accumulating pilot observations across
-frames without increasing the number of unknown channel coefficients.
-GP-MP performs JADCE by alternating linear estimation with joint
-denoising. The score-based channel denoiser captures off-grid
-delay--Doppler leakage without assuming a sparse active channel.
-Its divergence provides an estimate of the average posterior variance
-without a separate variance network. For activity detection, a binary
-classifier directly estimates the log likelihood ratio between the active
-and inactive hypotheses to address the overestimation bias of Gaussian
-activity updates.
+device-side precompensation. The proposed multi-frame AFDM scheme represents
+cross-frame effective channels via a common matrix with Doppler-induced phase
+rotations, accumulating pilot observations without increasing unknown channel
+coefficients. GP-MP alternates linear estimation with joint denoising: its
+score-based denoiser captures off-grid leakage without assuming sparsity, its
+divergence yields the average posterior variance without a second score
+network, and a binary classifier estimates the activity log likelihood ratio
+directly to avoid Gaussian overestimation bias.
 
-Simulations showed that GP-MP outperformed adapted STMP in both NMSE and
-AER and achieved lower channel NMSE than the sparse-recovery baselines
-across the tested SNR range, reaching $-12$~dB NMSE at $0$~dB SNR with
-$16$ pilot frames compared with $20$ for adapted STMP ($20\%$ fewer). GP-MP-PE remained
-robust under pilot-based phase estimation, and both GP-MP and GP-MP-PE
-generalized from NTN-TDL-D to NTN-TDL-A, -B, and -C without retraining.
-Future work will extend this framework to asynchronous reception with
-shorter prefixes, lightweight models adapting to varying satellite
+GP-MP achieved lower NMSE and AER than adapted STMP with less model
+storage, fewer FLOPs per block, and shorter GPU runtime. Its NMSE was
+also lower than that of all sparse baselines. At $0$~dB SNR, GP-MP
+reached $-12$~dB NMSE with $16$ pilot frames, $20\%$ fewer than adapted
+STMP required. Pilot-based phase estimation in GP-MP-PE increased NMSE
+by $0.28$--$0.60$~dB relative to GP-MP across the tested SNRs. Both receivers
+generalized from NTN-TDL-D to profiles A, B, and C without retraining.
+Future work will extend this framework to asynchronous reception
+with shorter prefixes, lightweight models adapting to varying satellite
 geometries, joint data detection, and multi-satellite cooperative reception.

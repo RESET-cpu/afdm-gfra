@@ -87,9 +87,9 @@ stack the per-frame observations, and recall from \eqref{eq:physical-channel}
 that all paths of device $k$ share the Doppler shift $\nu_k$.
 Since the delay spread is much smaller than $T_s$, we approximate their
 combined pilot response by a single path to estimate $\beta_k$.
-Factoring out the CPP time-offset phase and canceling the constant $c_1d^2$
-phase in $\mathbf G(d,\nu;0)$ by absorbing both into the effective antenna
-gain yields the pilot response vector
+We absorb the CPP time-offset phase and the constant phase associated
+with $c_1d^2$ in $\mathbf G(d,\nu;0)$ into the effective antenna gain.
+The resulting pilot response vector is given by
 \begin{equation}
  [\mathbf h_k^{\rm p}(d,\nu)]_{qN+r}
  =e^{\mathrm j2\pi(\nu qT_{\rm frame}-c_1d^2)}
@@ -134,9 +134,9 @@ $\norm{\mathbf H}_F^2/D$ over the normalized training channels.
 \label{sec:damping}
 
 \paragraph*{1) Damping and Adaptive Variance Calibration}
-Under a finite-dimensional measurement matrix and a learned denoiser, the
-pseudo-AWGN approximation in \eqref{eq:pseudo-awgn} is only approximate and
-undamped iterations can oscillate. To stabilize convergence, we set
+With a finite-dimensional measurement matrix and a learned denoiser, the
+effective noise in \eqref{eq:pseudo-awgn} may deviate from the assumed
+AWGN model, and undamped iterations may oscillate. To stabilize convergence, we set
 $\bar v_{\mathsf B}^{(1)}=v_{\mathsf A}^{{\rm ext},(1)}$ and damp messages for
 $i\geq2$ with factor $\eta\in(0,1]$: the input to the joint denoiser is
 updated as
@@ -146,12 +146,12 @@ updated as
  \bar v_{\mathsf B}^{(i)}&=(1-\eta)\bar v_{\mathsf B}^{(i-1)}+\eta v_{\mathsf A}^{{\rm ext},(i)},
  \label{eq:input-variance-damping}
 \end{align}
-and the extrinsic messages returned to the linear estimator are damped in the
-same manner with the same factor $\eta$.
+and the extrinsic messages returned to the linear estimator are damped
+similarly using the same factor $\eta$.
 
-Moreover, damping and finite-dimensional correlation can cause the damped
-variance $\bar v_{\mathsf B}^{(i)}$ to deviate from the true residual noise
-power seen by the denoiser. We therefore introduce a positive scaling factor
+Moreover, damping and finite-dimensional correlations can introduce a
+mismatch between $\bar v_{\mathsf B}^{(i)}$ and the residual noise power at
+the denoiser input. We therefore introduce a positive scaling factor
 $\kappa^{(i)}$ to form the denoiser prior variance
 $v_{\mathsf B}^{{\rm pri},(i)}=\kappa^{(i)}\bar v_{\mathsf B}^{(i)}$.
 Holding the current approximate posterior fixed, minimizing the expected
@@ -188,11 +188,11 @@ clipping $v_{\mathsf B}^{\rm post}/v_{\mathsf B}^{\rm pri}$ within $(0,1)$ in
 \mbox{\eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}}
 ensures $v_{\mathsf B}^{\rm ext}>0$.
 
-After an initial burn-in period, GP-MP terminates early once the
-relative variations of the posterior channel estimates, prior variance,
-variance calibration ratio, and activity probabilities fall below prescribed
-tolerances alongside unchanged hard activity decisions ($p_k\geq0.5$) over a
-consecutive stability window; otherwise, it terminates at $i=I_{\max}$.
+GP-MP stops early if the hard activity decisions ($p_k\geq0.5$) remain
+unchanged and the relative changes in the posterior channel estimates,
+prior variance, variance calibration ratio, and activity probabilities
+stay below their respective tolerances over consecutive iterations.
+Otherwise, it stops at $i=I_{\max}$.
 
 \subsection{Computational Complexity Analysis}
 \label{sec:complexity}
