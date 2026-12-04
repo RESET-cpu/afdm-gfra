@@ -1,1 +1,1 @@
-"""Final shared-scene evaluation entry, adapters, scoring and reports."""
+"""Numbered experiments in manuscript order."""
