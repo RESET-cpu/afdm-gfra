@@ -32,10 +32,10 @@
 \title{Generative-Model-Aided Grant-Free Random\\
 Access for GNSS-Independent AFDM\\
 Satellite IoT Systems}
-% Author order and IEEE membership grades supplied by the author.
+% Author order supplied by the author.
 \author{Bo~Wang,
-Wenpeng~Jing,~\IEEEmembership{Member,~IEEE,}
-Zhiqun~Hu,~\IEEEmembership{Member,~IEEE,}
+Wenpeng~Jing,
+Zhiqun~Hu,
 Changhao~Liu,
 and~Shirui~Zuo%
 \thanks{B.~Wang, W.~Jing, Z.~Hu, C.~Liu, and S.~Zuo are with the
@@ -68,9 +68,9 @@ devices from these observations. In particular, for channel estimation,
 continuous delays and Doppler shifts cause off-grid leakage across the AFDM
 effective channel, degrading grid-based sparse recovery. GP-MP instead uses a
 score-based denoiser trained on channel samples to capture this leakage
-directly. In addition, the denoiser's divergence yields the posterior variance,
+directly. In addition, the divergence of the denoiser yields the posterior variance,
 avoiding the training and onboard storage overhead of a separate variance
-network. Meanwhile, for activity detection, a binary classifier replaces biased
+network. For activity detection, a binary classifier replaces biased
 Gaussian updates by learning the active-versus-inactive log likelihood ratio,
 suppressing false alarms and stabilizing convergence. Simulations demonstrate
 the effectiveness of the proposed multi-frame AFDM GP-MP scheme.

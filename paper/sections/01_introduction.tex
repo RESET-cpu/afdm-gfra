@@ -8,37 +8,29 @@ terrestrial coverage, low Earth orbit (LEO) satellites complement cellular
 networks for applications such as smart agriculture and climate
 monitoring~\cite{kodheli2021,shen2025}. Such remote IoT devices are typically
 power-limited and transmit short packets sporadically, with only a small
-fraction active at any given time~\cite{liu2018,mei2022}. Both grant-based and grant-free random access have been considered for such
-sporadic uplink transmissions~\cite{mei2022,xu2026}. In grant-based random
-access, an active device must obtain an uplink grant before transmitting its
-data~\cite{mei2022}. This handshaking incurs signaling overhead, and the long
-propagation delay of terrestrial--satellite links further increases access
-latency~\cite{xu2026}. In contrast, in grant-free random access (GFRA), an
-active device transmits pilots and data directly without waiting for a
-scheduling grant~\cite{liu2018}. This direct transmission avoids handshaking
-overhead and substantially reduces access latency over long
-terrestrial--satellite links~\cite{liu2018,xu2026}. Therefore, GFRA is
-particularly attractive for sporadic LEO satellite IoT transmissions.
+fraction active at any given time~\cite{liu2018,mei2022}. Conventional grant-based random access requires uplink scheduling handshakes,
+resulting in high signaling overhead and access latency over long
+terrestrial--satellite links~\cite{mei2022,xu2026}. In contrast, grant-free
+random access (GFRA) enables active devices to transmit pilots and data directly
+without scheduling grants, substantially reducing both overhead and access
+latency~\cite{liu2018,xu2026} and making GFRA attractive for sporadic LEO
+satellite IoT transmissions.
 
 Timing and frequency synchronization is a key challenge for uplink random access
 in LEO satellite systems. Devices distributed across a satellite beam experience
 large differential propagation delays, while high satellite mobility introduces
-large Doppler shifts~\cite{shen2025}. The 3rd Generation Partnership Project (3GPP)
-Release 17 framework addresses these effects through device-side precompensation
-assisted by the global navigation satellite system (GNSS)~\cite{3gpp38300}. This
-precompensation aligns uplink transmissions so that the signals arrive at the
-satellite with small residual delays and Doppler shifts~\cite{shen2025,li2023}.
-In~\cite{zuo2023_ofdm_connectivity}, an orthogonal frequency division
-multiplexing (OFDM)-based satellite GFRA framework relies on GNSS-assisted timing
-compensation to keep residual delays within the cyclic prefix. However, such
-precompensation is unavailable to devices that lack a GNSS receiver or
-cannot obtain a position fix. The 3GPP Release 19 study considers
-GNSS-independent satellite access for these devices~\cite{3gpp22865}. Without
-device-side precompensation, the satellite must accommodate large differential
-delays and Doppler shifts. In an OFDM-based system, differential delays cause inter-symbol interference
-when they exceed the cyclic prefix duration, while uncompensated Doppler
-shifts cause inter-carrier interference. Both effects degrade uplink
-random-access performance~\cite{shen2025,huang2026}.
+large Doppler shifts~\cite{shen2025}. The 3rd Generation Partnership Project
+(3GPP) Release 17 addresses these effects via global navigation satellite system
+(GNSS)-assisted device-side precompensation~\cite{3gpp38300}, substantially
+reducing residual delays and Doppler shifts~\cite{shen2025,li2023} and enabling
+orthogonal frequency division multiplexing (OFDM)-based satellite GFRA with
+manageable timing and frequency offsets~\cite{zuo2023_ofdm_connectivity}.
+However, such precompensation is unavailable to devices lacking a GNSS receiver
+or position fix, motivating the 3GPP Release 19 study on GNSS-independent
+satellite access~\cite{3gpp22865}. Without precompensation, differential delays
+exceeding the cyclic prefix and uncompensated Doppler shifts cause inter-symbol
+and inter-carrier interference in OFDM, degrading uplink random-access
+performance~\cite{shen2025,huang2026}.
 
 To address these limitations, alternative waveforms have been investigated for
 LEO satellite communications, where channels are inherently doubly dispersive
@@ -56,10 +48,9 @@ studies still require devices to precompensate for most of the propagation
 delay. By contrast, the multi-frame OTFS design in~\cite{shen2025} dispenses
 with device-side precompensation and handles large differential delays and
 Doppler shifts at the satellite, jointly performing device identification,
-channel estimation, and symbol detection. Yet implementing OTFS via a
-two-dimensional transform between the delay--Doppler and time--frequency domains
-entails a high modulation cost for power-limited IoT
-devices~\cite{huang2026,ding2026}.
+channel estimation, and symbol detection. However, the computational cost of a direct
+two-dimensional OTFS modulator remains a concern for power-limited IoT
+devices~\cite{xu2026,rou2024}.
 
 Alternatively, affine frequency division multiplexing (AFDM) is a multicarrier
 chirp waveform based on the discrete affine Fourier transform that offers a
@@ -76,21 +67,20 @@ for joint activity detection and channel estimation (JADCE). Nevertheless, these
 integer path delays, and the JADCE estimator in~\cite{ding2026} relies on sparse
 recovery over a fixed delay--Doppler grid.
 
-In practical propagation environments, fractional delays and Doppler shifts,
-which do not align with integer multiples of the delay and Doppler grid
-resolutions, cause power leakage across the AFDM effective channel, weakening
-the sparsity on which grid-based recovery relies~\cite{huang2026}. Although off-grid sparse
+In practical propagation environments, fractional delays and Doppler shifts
+cause power leakage across the AFDM effective channel, weakening the sparsity
+required by grid-based recovery~\cite{huang2026}. Although off-grid sparse
 Bayesian learning (SBL) and grid-refinement methods account for fractional
 delays or Doppler shifts in OTFS~\cite{WeiEtAl2022OffgridSBL} and
 AFDM~\cite{li2025_afdm_sbl,luo2026_afdm_fdfd}, they still rely on a parametric
 sparse-path model, so residual mismatch in path-parameter estimation or
-dictionary linearization directly degrades channel reconstruction. By contrast, a generative model learns the joint
-distribution of the AFDM effective channel directly from channel
-samples~\cite{balevi2021_generative}, without imposing sparsity or grid
-alignment~\cite{huang2026,cai2026}. The resulting prior accounts for
-correlations among channel coefficients affected by leakage and allows the effective
-channel to be estimated without first recovering the delay and Doppler shift of
-each path~\cite{huang2026}.
+dictionary linearization directly degrades channel reconstruction. By contrast,
+a generative model learns the joint distribution of the AFDM effective channel
+directly from channel samples~\cite{balevi2021_generative}, without imposing
+sparsity or grid alignment~\cite{huang2026,cai2026}. The resulting prior
+captures leakage-induced correlations and enables direct effective-channel
+estimation without first recovering individual path delays and Doppler
+shifts~\cite{huang2026}.
 
 Such a prior has been used for AFDM channel estimation on a LEO satellite
 link~\cite{huang2026}. A score-based model learns the effective-channel
@@ -104,7 +94,7 @@ stage, so subsequent channel estimates do not refine the activity decisions.
 Moreover, diffusion sampling requires repeated evaluations of the score network.
 To avoid multi-step sampling, the score-based turbo message passing (STMP)
 algorithm in~\cite{cai2026} incorporates a generative channel prior into
-iterative JADCE through single-step denoising. Yet its per-subcarrier
+iterative JADCE through single-step denoising. However, its per-subcarrier
 OFDM observation model does not capture the inter-subcarrier coupling
 induced by fractional delays and Doppler shifts in AFDM. To the best of our
 knowledge, JADCE using a generative channel prior has not been investigated for
@@ -117,39 +107,31 @@ summarized as follows.
 
 \begin{enumerate}[label=\arabic*),leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
 
-\item We propose a multi-frame AFDM pilot transmission scheme to handle large
+\item We propose a multi-frame AFDM pilot transmission scheme that handles large
 differential delays and Doppler shifts at the satellite without device-side
-precompensation. For each device, a single AFDM effective channel matrix
-provides a compact representation of the contributions from its delayed and
-Doppler-shifted paths. We derive the multi-frame input--output relationship and
-show that, when the delay--Doppler channel remains approximately constant over a
-transmission block, the effective channels across frames differ only by
-Doppler-induced phase rotations. Each additional pilot frame therefore provides
-new observations of the same channel matrix without increasing the number of
-unknown channel coefficients.
+precompensation. We derive the multi-frame input--output model and show that,
+under a slowly varying delay--Doppler channel, the effective channels of each
+device across frames differ only by Doppler-induced phase rotations; additional
+pilot frames therefore accumulate observations of the same compact channel
+matrix without increasing the number of unknowns.
 
-\item We develop a generative-prior message-passing (GP-MP) algorithm for JADCE.
-At each iteration, the linear estimator combines multi-frame pilot observations
-to suppress inter-user interference, and the joint denoiser updates each
-device's channel estimate and activity probability. For
-\textbf{\textit{channel estimation}}, the score-based denoiser learns the
-posterior mean under the active hypothesis by denoising score matching on
-AFDM effective-channel samples. It captures off-grid leakage without requiring
-sparse active-device channels or grid-aligned paths. Its divergence yields
-the average posterior variance without a separate variance network. For
-\textbf{\textit{activity detection}}, we show that a Gaussian approximation
-to the active channel prior can overestimate activity probabilities even with
-the exact conditional mean and covariance. We therefore train a binary
-classifier to estimate the active-versus-inactive log likelihood ratio
-directly.
+\item We develop a generative-prior message-passing (GP-MP) algorithm that
+alternates multi-frame linear estimation with per-device joint denoising. For
+\textbf{\textit{channel estimation}}, a score-based denoiser trained via
+denoising score matching captures off-grid leakage without assuming sparsity or
+grid alignment, and its divergence yields the average posterior variance
+without a separate variance network. For \textbf{\textit{activity detection}},
+we show that a Gaussian approximation to the active prior can overestimate
+activity probabilities even with the exact posterior mean and covariance, and
+therefore train a binary classifier to estimate the active-versus-inactive log
+likelihood ratio directly.
 
-\item Simulations show that, across the tested signal-to-noise
-ratios (SNRs), GP-MP achieves a
-lower normalized mean-squared error (NMSE) in channel estimation than all
-evaluated baselines and a lower activity error rate (AER) than adapted
-STMP. At $0$~dB SNR with fixed pilot energy per frame, GP-MP reaches
-$-12$~dB NMSE with $16$ pilot frames, compared with $20$ for adapted STMP
-($20\%$ fewer).
+\item Simulations show that GP-MP achieves lower channel normalized mean-squared
+error (NMSE) than all evaluated baselines across the tested signal-to-noise
+ratios (SNRs) and lower activity error rate (AER) than adapted STMP, reaching
+$-12$~dB NMSE at $0$~dB SNR with $16$ pilot frames compared with $20$ for
+adapted STMP ($20\%$ fewer), while reducing model storage by $49.2\%$, per-block
+FLOPs by $26.9\%$, and GPU runtime by $30.4\%$.
 
 \end{enumerate}
 
