@@ -14,11 +14,17 @@ python run_experiments.py channel_denoising --scenes 1 --methods pretrained_whit
 python run_experiments.py plot --list
 ```
 
-The `assets` command verifies the shipped weights. See `python run_experiments.py --help` for the experiment and training commands. The numbered scripts in [`src/experiment/`](src/experiment) and [`src/plot/`](src/plot) follow the evaluation sections of the paper. The plot commands use saved experiment results.
+The `assets` command verifies the shipped weights. See `python run_experiments.py --help` for the experiment and training commands. The numbered scripts in [`src/experiment/`](src/experiment), [`src/plot/`](src/plot), and the saved summaries in [`results/`](results) follow the evaluation sections of the paper.
+
+```sh
+python run_experiments.py plot --figure snr_comparison --input results/04_jadce_performance/snr/summary.json --output results/snr_preview
+```
 
 ## Training
 
-The published experiments can run with the pretrained weights. The recipes in [`src/configs/training/`](src/configs/training) require separate training assets. Their `training-assets/` paths specify where to place the matching files. The shared bank contains the channel arrays, training moments and, for GP-MP, the scene identities. The original recipes also use the recorded initialization, continuation and training records identified by their hashes in the configs.
+The pretrained weights suffice for the paper experiments. [`training-assets/`](training-assets) contains the STMP initializations, training records, bank moments, and scene identities. To rerun training, supply the matching `train_channel.npy` and `validation_channel.npy` in `training-assets/bank/`. Their hashes are recorded in [`models/prior.json`](models/prior.json).
+
+The historical STMP first-stage resume also requires `last.pt` and `first_best.pt` in `training-assets/stmp/continuation/`. Those two snapshots remain unavailable. A fresh first-stage run can use a separate copy of [the STMP recipe](src/configs/training/STMP.json) with the `first.continuation` entry removed.
 
 ```sh
 python run_experiments.py train stmp --inspect

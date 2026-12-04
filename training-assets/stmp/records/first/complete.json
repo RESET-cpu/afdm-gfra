@@ -1,0 +1,151 @@
+{
+  "status": "COMPLETED",
+  "stopping_reason": "MAXIMUM_TRAINING_BUDGET",
+  "optimization_converged_proven": false,
+  "epochs": 200,
+  "optimizer_steps": 156400,
+  "selected_epoch": 200,
+  "validation": {
+    "loss": 0.03139279685020447,
+    "samples": 5000,
+    "nmse_db": -10.786834403149435,
+    "error": 1703519.6529166102,
+    "reported": 0.0,
+    "error_to_reported": null,
+    "raw_negative_variance_coordinates": 0,
+    "raw_nonpositive_sample_variance_traces": 0,
+    "bands": {
+      "snr_-20_to_-15_db": {
+        "samples": 465,
+        "error": 1095888.2205810547,
+        "signal": 1916811.4076385498,
+        "reported": 0.0,
+        "nmse_db": -2.428131265229341,
+        "error_to_reported": null
+      },
+      "snr_-15_to_-10_db": {
+        "samples": 513,
+        "error": 389189.8468475342,
+        "signal": 2153868.7277240753,
+        "reported": 0.0,
+        "nmse_db": -7.430577288286651,
+        "error_to_reported": null
+      },
+      "snr_-5_to_0_db": {
+        "samples": 519,
+        "error": 55419.33648300171,
+        "signal": 2086415.4892578125,
+        "reported": 0.0,
+        "nmse_db": -15.757394763893139,
+        "error_to_reported": null
+      },
+      "snr_5_to_10_db": {
+        "samples": 480,
+        "error": 8696.478495121002,
+        "signal": 1861624.5019073486,
+        "reported": 0.0,
+        "nmse_db": -23.30548658954099,
+        "error_to_reported": null
+      },
+      "snr_10_to_15_db": {
+        "samples": 509,
+        "error": 4092.037195920944,
+        "signal": 2123812.8083724976,
+        "reported": 0.0,
+        "nmse_db": -27.15176662911926,
+        "error_to_reported": null
+      },
+      "snr_15_to_20_db": {
+        "samples": 511,
+        "error": 1718.7429320812225,
+        "signal": 2022063.5167236328,
+        "reported": 0.0,
+        "nmse_db": -30.70583868209503,
+        "error_to_reported": null
+      },
+      "snr_20_to_25_db": {
+        "samples": 503,
+        "error": 713.1000661849976,
+        "signal": 2165468.1975250244,
+        "reported": 0.0,
+        "nmse_db": -34.824013332258595,
+        "error_to_reported": null
+      },
+      "snr_25_to_30_db": {
+        "samples": 536,
+        "error": 323.3434712290764,
+        "signal": 2216303.0875701904,
+        "reported": 0.0,
+        "nmse_db": -38.35965055140036,
+        "error_to_reported": null
+      },
+      "snr_-10_to_-5_db": {
+        "samples": 471,
+        "error": 125779.71690368652,
+        "signal": 1908955.091430664,
+        "reported": 0.0,
+        "nmse_db": -11.811850987314127,
+        "error_to_reported": null
+      },
+      "snr_0_to_5_db": {
+        "samples": 493,
+        "error": 21698.8299407959,
+        "signal": 1963494.7212867737,
+        "reported": 0.0,
+        "nmse_db": -19.56593421884069,
+        "error_to_reported": null
+      }
+    }
+  },
+  "weight_sha256": "0de5200240f2c04be2940457375499bf344f7c4e446bd1c5d0649573162c427b",
+  "specification_sha256": "3c4ae9b1faa1f479bedec6698c9a351eee43d543b4f7fd1b908e8bb7440343e6",
+  "final_weight_sha256": "cc93b06a514e9cf36c58f5eb26b3d672442b66ce3bfbd8f20ba8d85402771750",
+  "continuation": {
+    "schema": "first-score-continuation-v1",
+    "source": {
+      "execution_only": true,
+      "checkpoint": "runs\\proposed_50000_cuda_optimized_20261018\\model\\first\\last.pt",
+      "checkpoint_sha256": "fae6dfa7d8b4911bfd1fcaf5080dead359d38b0ebababa759674ffd0ae00c74a",
+      "specification": "runs\\proposed_50000_cuda_optimized_20261018\\model\\first\\specification.json",
+      "specification_sha256": "557c17e121c95269a996d400bde12678d52d585afbf0bb4719c704cbfdd8c8ee",
+      "best_checkpoint": "runs\\proposed_50000_cuda_optimized_20261018\\model\\first\\first_best.pt",
+      "best_checkpoint_sha256": "31b5cc8d33b13771e580870a9ed9e7f2a8b96fe5f87b20bdb5d659baf07f454b",
+      "baseline": "runs\\proposed_50000_cuda_optimized_20261018\\model\\first\\baseline.json",
+      "baseline_sha256": "0f16c5691e48eb53b9aa2a60429740f2234f15db564c930d53100f679d47e06f"
+    },
+    "parent_specification_sha256": "557c17e121c95269a996d400bde12678d52d585afbf0bb4719c704cbfdd8c8ee",
+    "specification_sha256": "3c4ae9b1faa1f479bedec6698c9a351eee43d543b4f7fd1b908e8bb7440343e6",
+    "imported_epoch": 85,
+    "imported_cursor": 34880,
+    "imported_optimizer_steps": 66233,
+    "inherited_history_epochs": 84,
+    "cumulative_target_epochs": 200,
+    "schedule": {
+      "kind": "unchanged_original_schedule",
+      "start_epoch": 85,
+      "start_learning_rate": 6.249198285028728e-05
+    },
+    "restored": [
+      "model",
+      "ema",
+      "optimizer",
+      "rng",
+      "torch_rng",
+      "mps_rng",
+      "cuda_rng",
+      "indices",
+      "cursor",
+      "loss_sum",
+      "seen",
+      "history",
+      "best",
+      "meaningful_best",
+      "stale"
+    ],
+    "same_original_experiment": false,
+    "execution_only": true,
+    "description": "New run continuing an identified trajectory; parent artifacts remain unchanged."
+  },
+  "route_specific_training_completed": false,
+  "receiver_evaluation_completed": false
+}

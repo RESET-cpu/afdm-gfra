@@ -1,0 +1,102 @@
+{
+  "schema": "full-geometry-route12-completed-training-v1",
+  "status": "COMPLETED",
+  "stage": "activity",
+  "stopping_reason": "MAXIMUM_TRAINING_BUDGET",
+  "epochs": 100,
+  "optimizer_steps": 156300,
+  "selected_epoch": 96,
+  "validation": {
+    "loss": 0.04830707045810749,
+    "bce": 0.04830707045810749,
+    "pairs": 5000,
+    "examples": 10000,
+    "deployments": {
+      "0.01": {
+        "aer": 0.000462,
+        "activity_prior": 0.01
+      },
+      "0.05": {
+        "aer": 0.00234,
+        "activity_prior": 0.05
+      },
+      "0.1": {
+        "aer": 0.00444,
+        "activity_prior": 0.1
+      },
+      "0.2": {
+        "aer": 0.008480000000000001,
+        "activity_prior": 0.2
+      },
+      "0.3": {
+        "aer": 0.01206,
+        "activity_prior": 0.3
+      }
+    },
+    "bands": {
+      "snr_-20_to_-15_db": {
+        "pairs": 499,
+        "bce": 0.32148449457352063,
+        "aer_at_rho_0_1": 0.03567134268537074
+      },
+      "snr_-15_to_-10_db": {
+        "pairs": 545,
+        "bce": 0.09772450714402069,
+        "aer_at_rho_0_1": 0.006055045871559634
+      },
+      "snr_-10_to_-5_db": {
+        "pairs": 466,
+        "bce": 0.04051615247008855,
+        "aer_at_rho_0_1": 0.0019313304721030042
+      },
+      "snr_-5_to_0_db": {
+        "pairs": 472,
+        "bce": 0.006719066230000602,
+        "aer_at_rho_0_1": 0.00021186440677966104
+      },
+      "snr_0_to_5_db": {
+        "pairs": 495,
+        "bce": 1.4109131425023913e-05,
+        "aer_at_rho_0_1": 0.0
+      },
+      "snr_5_to_10_db": {
+        "pairs": 501,
+        "bce": 0.011568508386247563,
+        "aer_at_rho_0_1": 0.00019960079840319363
+      },
+      "snr_10_to_15_db": {
+        "pairs": 499,
+        "bce": 3.6403279455198817e-13,
+        "aer_at_rho_0_1": 0.0
+      },
+      "snr_15_to_20_db": {
+        "pairs": 506,
+        "bce": 1.440990529278339e-17,
+        "aer_at_rho_0_1": 0.0
+      },
+      "snr_20_to_25_db": {
+        "pairs": 493,
+        "bce": 2.6432356217804205e-14,
+        "aer_at_rho_0_1": 0.0
+      },
+      "snr_25_to_30_db": {
+        "pairs": 524,
+        "bce": 1.3640786424102464e-10,
+        "aer_at_rho_0_1": 0.0
+      }
+    },
+    "logit_minimum": -49.650577545166016,
+    "logit_maximum": 1158.1279296875
+  },
+  "validation_plateau": false,
+  "train_samples": 50000,
+  "validation_samples": 5000,
+  "specification_sha256": "c5fff435a4d6d5c0a8870292b2015fc472775756b6a3b1c6e72f32529055011d",
+  "prior_definition_sha256": "404acaa7845bd616fc42c555ba31b14662395c3c17f2b9fb53cd8bd1dcf3a6ed",
+  "weight_sha256": "1066693a17f4472412df17df15bfea8ed25542bfab95756713cafad94cfd2d6d",
+  "first_sha256": "0de5200240f2c04be2940457375499bf344f7c4e446bd1c5d0649573162c427b",
+  "initialization_sha256": "e39c2e4c9a1fb6e02af3c404237d18544f9e1a02efd80314e77cfca9267f4357",
+  "samples_processed": 5000000,
+  "receiver_performance_verified": false,
+  "second_sha256": "a0f44780cd2cf9881bc636e8835f21aed82d6b966f34b1e89d75b84a06c428d5"
+}
