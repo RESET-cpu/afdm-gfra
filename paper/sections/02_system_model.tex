@@ -77,7 +77,7 @@ across frames to estimate a single effective channel matrix per device.
 Specifically, in frame $q\in\{0,\ldots,Q-1\}$, device $k$ transmits the
 pilot vector $\mathbf p_{qk}\in\mathbb C^N$ with energy
 $\|\mathbf p_{qk}\|^2=E_p$.
-Through the inverse discrete affine Fourier transform \cite{bemani2022},
+Through the inverse discrete affine Fourier transform (IDAFT)~\cite{bemani2022},
 $\mathbf p_{qk}$ is mapped to the time-domain samples
 \begin{equation}
  s_{qk}[t]=\frac{1}{\sqrt N}\sum_{n=0}^{N-1}
@@ -89,25 +89,24 @@ parameters.
 Let $\Delta f$ denote the subcarrier spacing and $T_s=1/(N\Delta f)$ the
 sampling interval. A chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples
 is prepended to each frame, with $N_{\rm CPP}T_s\geq\max_{k,\ell}\tau_{k\ell}$
-to cover the maximum differential delay. The resulting frame duration is
-$T_{\rm frame}=(N+N_{\rm CPP})T_s$.
-To account for fractional delays, we use the continuous-time AFDM waveform
-in~\cite{bemani2023thesis} and extend it over the entire CPP by successively
-applying the chirp-periodic property. Let $\xi T_s$ denote the time relative
-to the start of the useful part of frame $q$. The normalized transmit
-waveform of device $k$ is $\sum_{n=0}^{N-1}[\mathbf p_{qk}]_n\varphi_n(\xi)$
-for $-N_{\rm CPP}\leq\xi<N$, where the $n$th chirp subcarrier is given by
+to cover the maximum differential delay. We choose even $N$ and
+$2Nc_1\in\mathbb N_+$ so that the CPP reduces to a cyclic prefix~\cite{bemani2022}.
+The resulting frame duration is $T_{\rm frame}=(N+N_{\rm CPP})T_s$.
+
+To account for fractional delays, we use periodic Fourier interpolation
+of the IDAFT samples~\cite{luo2026fdfd}. Let $\mathbf F$ denote the unitary
+discrete Fourier transform (DFT) matrix and $\mathbf F_{\rm A}$ the matrix
+in~\eqref{eq:daft}. With $\xi T_s$ denoting the time relative to the start
+of the useful part of frame $q$, device $k$ transmits
+$\sum_{n=0}^{N-1}[\mathbf p_{qk}]_n\varphi_n(\xi)$ for
+$-N_{\rm CPP}\leq\xi<N$, where
 \begin{equation}
- \varphi_n(\xi)=\frac{1}{\sqrt N}
- e^{\mathrm j2\pi[c_2n^2+c_1\xi^2+nw_\xi/N-\zeta_n(w_\xi)w_\xi]}.
+ \varphi_n(\xi)=\frac{1}{\sqrt N}\sum_{m=0}^{N-1}
+ [\mathbf F\mathbf F_{\rm A}^{\mathsf H}]_{m,n}e^{\mathrm j2\pi m\xi/N}.
  \label{eq:continuous-waveform}
 \end{equation}
-Here, $w_\xi=\langle\xi\rangle_N$, with
-$\langle x\rangle_N=x-N\lfloor x/N\rfloor$, and
-$\zeta_n(w)=\lfloor2c_1w+n/N\rfloor$ accounts for the frequency wrapping
-of the $n$th chirp subcarrier within the useful symbol interval.
-We choose $2Nc_1\in\mathbb N_+$.
-Sampling at $\xi=0,\ldots,N-1$ recovers \eqref{eq:afdm-time-signal}.
+The resulting waveform is $N$-periodic in $\xi$ within each frame and
+recovers~\eqref{eq:afdm-time-signal} at $\xi=0,\ldots,N-1$.
 
 The satellite samples the received signal at intervals of $T_s$ and
 discards the CPP of each frame. The $t$th useful sample of frame $q$ is
@@ -145,12 +144,14 @@ matrices of the $M$ receive antennas. Here, $\mathbf G(d,\nu;t_0)$
 represents the response of a unit-gain path with delay $dT_s$ and Doppler
 shift $\nu$, given by
 \begin{equation}
- \mathbf G(d,\nu;t_0)=\mathbf F_{\rm A}
- \left[e^{\mathrm j2\pi\nu T_s(t_0+t)}\varphi_n(t-d)\right]_{t,n=0}^{N-1},
+ \mathbf G(d,\nu;t_0)=\mathbf F_{\rm A}\mathbf D_\nu(t_0)
+ \mathbf F^{\mathsf H}\boldsymbol\Gamma(d)\mathbf F\mathbf F_{\rm A}^{\mathsf H},
  \label{eq:path-operator-system}
 \end{equation}
-where $t_0T_s$ is the block time of the first sample after CPP removal, so
-that $t_{\rm c}=(t_0+t)T_s$ with $t_0=N_{\rm CPP}$ for frame $0$.
+where $t_0T_s$ is the block time of the first sample after CPP removal.
+The diagonal matrices $\boldsymbol\Gamma(d)=\diag\{e^{-\mathrm j2\pi md/N}\}_{m=0}^{N-1}$
+and $\mathbf D_\nu(t_0)=\diag\{e^{\mathrm j2\pi\nu T_s(t_0+t)}\}_{t=0}^{N-1}$
+represent the delay and Doppler shift, respectively.
 
 For $q=0,\ldots,Q-1$, the effective channel in frame $q$ satisfies
 \begin{equation}
@@ -174,12 +175,11 @@ requiring grid alignment.
 \end{proposition}
 
 \begin{IEEEproof}
-The CPP ensures that each useful sample depends only on the current
-frame. For path $\ell$ of device $k$, let $d=\tau_{k\ell}/T_s$ and
-$\xi=t-d$. By \eqref{eq:continuous-waveform}, the delayed basis sample
-$\varphi_n(\xi)=e^{\mathrm j2\pi c_1(\xi^2-w_\xi^2)}\varphi_n(w_\xi)$
-retains the CPP phase even when the delay spans several periods.
-Setting $g_{k\ell}=1$ and applying the Doppler shift and DAFT yields
+For a path with normalized delay $d=\tau_{k\ell}/T_s$, the CPP ensures
+that $-N_{\rm CPP}\leq t-d<N$ for all $t=0,\ldots,N-1$.
+Evaluating~\eqref{eq:continuous-waveform} at $t-d$ introduces the phase
+factor $e^{-\mathrm j2\pi md/N}$ on the $m$th Fourier component.
+Applying the Doppler shift and the DAFT yields
 \eqref{eq:path-operator-system}. Summing the path responses with weights
 $g_{k\ell}$ as in \eqref{eq:physical-channel}, we obtain \eqref{eq:channel}.
 In frame $q$, the useful samples start at

@@ -145,13 +145,14 @@ $|\nu|\leq\nu_{\max}$ (the channel Doppler bound) and refines $(d_k,\nu_k)$
 using \mbox{L-BFGS-B}; under
 $2Nc_1\in\mathbb N_+$ in \eqref{eq:continuous-waveform}, shifting $d$ by
 an integer multiple of $N$ leaves $\mathbf h_k^{\rm p}(d,\nu)$ and hence
-$\mathbf S$ in \eqref{eq:phase-covariance} invariant. By default, GP-MP uses $\eta=0.4$, $L_z=1$,
-$\delta_{\rm FD}=10^{-2}$ in \eqref{eq:derivative-trace}, $\tau_{\min}=10^{-4}$,
-and iteration limits $I_{\min}=60$ and $I_{\max}=600$. The tolerances are
-$5\times10^{-4}$ for the channel estimates and variance parameters and
-$10^{-3}$ for the activity probabilities, each over $5$ consecutive
-iterations. Hard decisions must remain unchanged for $10$ consecutive
-iterations.
+$\mathbf S$ in \eqref{eq:phase-covariance} invariant. GP-MP defaults to $\eta=0.4$, $L_z=1$,
+$\delta_{\rm FD}=10^{-2}$ in \eqref{eq:derivative-trace}, and $\tau_{\min}=10^{-4}$.
+For GP-MP, GP-MP-PE, and STMP, we set $I_{\max}=300$
+($150$ in Fig.~\ref{fig:cstmp-convergence}).
+For $5$ consecutive iterations, relative changes must stay below
+$5\times10^{-4}$ for channel estimates and variance parameters and
+$10^{-3}$ for activity probabilities. Hard decisions must remain
+unchanged for $10$ consecutive iterations.
 
 The NMSE is the total squared Frobenius error in estimating
 $\mathbf X_k$ divided by the total squared Frobenius norm of $\mathbf X_k$
@@ -275,9 +276,9 @@ to right), with $K=40$, $Q=16$, and $p=0.1$.}
 \label{sec:complexity-runtime}
 Table~\ref{tab:complexity-runtime} reports model storage, per-block FLOPs
 ($1\text{ MAC}=2\text{ FLOPs}$), and mean runtime over $100$ paired trials at
-$(K,Q,p)=(40,16,0.1)$ and $0$~dB (GP-MP and STMP on an NVIDIA RTX~5080 GPU in
-eager FP32 without the minimum-iteration floor at tolerance $5\times10^{-4}$;
-remaining baselines on an AMD Ryzen~9~9900X CPU). Removing the second-order
+$(K,Q,p)=(40,16,0.1)$ and $0$~dB. We time GP-MP and STMP on an NVIDIA
+RTX~5080 GPU in eager FP32 mode and the remaining baselines on an AMD
+Ryzen~9~9900X CPU. Removing the second-order
 network cuts storage by $49.2\%$ ($33.52$~M compared with $66.03$~M).
 With $L_z=1$, GP-MP evaluates the denoiser once for the posterior mean
 and twice for the central difference in \eqref{eq:derivative-trace}.
