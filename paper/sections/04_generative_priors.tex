@@ -1,9 +1,10 @@
 \section{Learning Channel Denoising and Activity Detection}
 \label{sec:learning}
 
-The channel prior $p(\mathbf H_k)$ in Section~\ref{sec:joint-denoising}
-has no closed-form expression. We therefore train the channel denoiser and
-binary classifier offline using samples drawn from $p(\mathbf H)$.
+For an active device, let $\mathbf H$ denote $\widetilde{\mathbf H}_k$ in
+Section~\ref{sec:joint-denoising}. Since $p(\mathbf H)$ has no closed form,
+we train a mean network, a second-order score network, and an activity
+classifier offline using channel samples.
 
 \subsection{Channel Mean Estimation with a Score-Based Generative Prior}
 \label{sec:score-denoising}
@@ -56,64 +57,56 @@ where the expectation is taken over $\mathbf H\sim p(\mathbf H)$,
 noise variances $v$, and $\bm\epsilon$, enabling a single denoiser to operate
 across the varying noise levels $v_{\mathsf B}^{\rm pri}$ encountered
 during MP iterations.
-At inference, it estimates $\mathbf H_k^{\rm post}$ for each device from
+Reshaping $\mathbf h_\theta^{\rm post}$ gives the complex matrix output
+$\mathbf H_\theta^{\rm post}(\mathbf R,v)$, which estimates
+$\mathbf H_k^{\rm post}$ at
 $(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$.
 
 \subsection{Channel Variance Estimation}
 \label{sec:conditional-error}
 
-The joint denoiser also requires the average posterior variance in
-\eqref{eq:conditional-channel-variance}.
-The posterior covariance can be obtained from the derivative of the
-posterior mean.
-Specifically, combining the second-order Tweedie's formula with the
-derivative of \eqref{eq:tweedie-mean} yields
-\begin{align}
- \operatorname{Cov}(\mathbf h\mid\mathbf r,v)
- &=\frac v2\I_{2D}+\frac{v^2}{4}\nabla_{\mathbf r}^2\log p_{1,v}(\mathbf r)
- \label{eq:tweedie-covariance}\\
- &=\frac v2\frac{\partial\E[\mathbf h\mid\mathbf r,v]}{\partial\mathbf r}.
- \label{eq:mean-derivative-covariance}
-\end{align}
-Taking the trace in \eqref{eq:mean-derivative-covariance} and normalizing
-by $D$, the average posterior variance of the complex-valued channel
-coefficients is
+The posterior covariance in \eqref{eq:conditional-channel-variance}
+follows from the second-order Tweedie's formula \cite{dytso2023,cai2026}:
 \begin{equation}
- \frac1D\tr\operatorname{Cov}(\mathbf h\mid\mathbf r,v)
- =\frac{v}{2D}\operatorname{div}_{\mathbf r}\E[\mathbf h\mid\mathbf r,v].
- \label{eq:mean-derivative-variance}
+ \operatorname{Cov}(\mathbf h\mid\mathbf r,v)
+ =\frac v2\I_{2D}+\frac{v^2}{4}\nabla_{\mathbf r}^2\log p_{1,v}(\mathbf r).
+ \label{eq:tweedie-covariance}
 \end{equation}
-Replacing the exact posterior mean in \eqref{eq:mean-derivative-variance}
-with the denoiser output $\mathbf h_\theta^{\rm post}(\mathbf r,v)$ provides a
-variance estimate \cite{manor2024}.
-
-In high dimensions, explicitly computing all $2D$ diagonal entries of the
-Jacobian of $\mathbf h_\theta^{\rm post}(\mathbf r,v)$ is computationally expensive.
-We therefore estimate the divergence via a Monte Carlo method
-\cite{metzler2016} using $L_z\ll 2D$ independent Rademacher random vectors
-$\mathbf z_\ell\in\{-1,1\}^{2D}$ with $\E[\mathbf z_\ell\mathbf z_\ell^{\mathsf T}]=\I_{2D}$,
-and approximate each directional derivative by central finite differences
-to avoid backpropagation during online inference.
-Letting $\delta_v=\delta_{\rm FD}\sqrt{v/2}$ with $\delta_{\rm FD}>0$,
-central finite differences yield
+Only the trace of the Hessian $\nabla_{\mathbf r}^2\log p_{1,v}(\mathbf r)$
+is needed to evaluate \eqref{eq:conditional-channel-variance}.
+Following \cite{cai2026}, we approximate this trace by the sum of the
+$2D$ outputs of a second-order score network
+$\mathbf s_\psi(\mathbf r,v)$ with parameters $\psi$.
+After training the mean network, we fix $\theta$ and minimize
 \begin{multline}
- \widehat\tau_\theta(\mathbf R,v)
- =\frac{v}{4\delta_v D L_z}\sum_{\ell=1}^{L_z}\mathbf z_\ell^{\mathsf T}\\
- {}\times\bigl[\mathbf h_\theta^{\rm post}(\mathbf r+\delta_v\mathbf z_\ell,v)
-       -\mathbf h_\theta^{\rm post}(\mathbf r-\delta_v\mathbf z_\ell,v)\bigr].
- \label{eq:derivative-trace}
+ \mathcal L_2(\psi)=\E\Bigg[\Bigg(
+ 1+\frac{v}{4D}\sum_{i=1}^{2D}s_{\psi,i}(\mathbf r,v)\\
+ {}-\frac{\norm{\mathbf h_\theta^{\rm post}(\mathbf r,v)-\mathbf h}^2}{Dv}
+ \Bigg)^2\Bigg],
+ \label{eq:second-loss}
 \end{multline}
-Setting $\widehat\tau_k=\widehat\tau_\theta(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$,
+where the expectation uses the channel and noise distributions in
+\eqref{eq:training-query}.
+Minimizing \eqref{eq:second-loss} fits the conditional mean squared error
+of the fixed denoiser, which equals the average posterior variance when
+the denoiser gives the posterior mean.
+
+Taking the normalized trace in \eqref{eq:tweedie-covariance}, the trained
+second-order network provides the variance estimate
+\begin{equation}
+ \tau_\psi^{\rm post}(\mathbf R,v)
+ =v+\frac{v^2}{4D}\sum_{i=1}^{2D}s_{\psi,i}(\mathbf r,v).
+ % Retained until the subsequent algorithm/results chapters are revised.
+ \label{eq:derivative-trace}
+\end{equation}
+Setting $\tau_k^{\rm post}=\tau_\psi^{\rm post}(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$,
 the posterior variance in \eqref{eq:conditional-channel-variance} is obtained as
-$\tau^{\rm post}=K^{-1}\sum_{k=1}^K\widehat\tau_k$.
-The denoiser thus estimates both the posterior mean and variance,
-avoiding the training and onboard storage required by a separate
-second-order score network \cite{cai2026}.
+$\tau^{\rm post}=K^{-1}\sum_{k=1}^K\tau_k^{\rm post}$.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.92\textwidth]{learned_receiver.pdf}
-\caption{Block diagram of GP-MP. After initial phase and noise-variance estimation, the linear estimator iteratively exchanges Gaussian extrinsic messages with the joint denoiser, where the score-based denoiser estimates the active channel mean and divergence-based variance, the binary classifier updates device activities, and both outputs are combined into the joint posterior.}
+\caption{Block diagram of GP-MP. The linear estimator iteratively exchanges Gaussian extrinsic messages with the joint denoiser. The mean and second-order score networks estimate the active channel mean and variance, while the binary classifier estimates the activity probability. These estimates are combined into the joint posterior.}
 \label{fig:learned-receiver}
 \end{figure*}
 
@@ -149,18 +142,16 @@ $\mathbf R=\mathbf H+\mathbf W$ and $\mathbf R=\mathbf W$,
 respectively, with $\mathbf H\sim p(\mathbf H)$, where
 $\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$ independently of $\mathbf H$ and
 both classes share the same sampling distribution of $v$.
-Then, the classifier parameters $\phi$ are learned by minimizing the
+With the mean network fixed, the classifier parameters $\phi$ are learned by minimizing the
 binary cross-entropy loss
 \begin{equation}
  \mathcal L_{\rm act}(\phi)=
  \E[\log(1+e^{z_\phi})-a z_\phi],
  \label{eq:classifier-loss}
 \end{equation}
-where $z_\phi=z_\phi(\mathbf R,v,\mathbf H^{\rm post})$ and
-$\mathbf H^{\rm post}$ is the posterior channel mean estimate produced by
-the denoiser for input $(\mathbf R,v)$, supplying denoised channel features
-to the classifier.
-Since $\mathbf H^{\rm post}$ is a deterministic function of $(\mathbf R,v)$,
+where $z_\phi=z_\phi(\mathbf R,v,\mathbf H_\theta^{\rm post}(\mathbf R,v))$.
+The mean network output supplies denoised channel features to the classifier.
+Since $\mathbf H_\theta^{\rm post}(\mathbf R,v)$ is a deterministic function of $(\mathbf R,v)$,
 including it does not alter the conditional distribution of $a$ given
 $(\mathbf R,v)$; for the balanced training distribution, the logit
 $\log[p_{1,v}(\mathbf R)/p_{0,v}(\mathbf R)]$ in \eqref{eq:activity-log-odds}
@@ -169,10 +160,13 @@ therefore minimizes \eqref{eq:classifier-loss}.
 Substituting the trained classifier output into \eqref{eq:activity-log-odds},
 we obtain
 \begin{equation}
- p_k=\sigmoid\!\left(\logit p+z_\phi(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri},\mathbf H_k^{\rm post})\right),
+ p_k=\sigmoid\!\left(\logit p+z_\phi(\mathbf R_k,v,
+ \mathbf H_\theta^{\rm post}(\mathbf R_k,v))\right),
  \label{eq:activity-probability}
 \end{equation}
-where $\logit x=\log[x/(1-x)]$ and $\sigmoid x=(1+e^{-x})^{-1}$.
+where $\mathbf R_k=\mathbf X_{k,\mathsf B}^{\rm pri}$,
+$v=v_{\mathsf B}^{\rm pri}$, $\logit x=\log[x/(1-x)]$, and
+$\sigmoid x=(1+e^{-x})^{-1}$.
 
 For comparison, let
 $(\mathbf H^{\rm ext},\tau^{\rm ext})$ be the site parameters obtained from

@@ -2,23 +2,22 @@
 \label{sec:algorithm}
 \label{sec:receiver-structure}
 
-To decouple the multi-user linear observations from the non-separable
-channel priors and device activity priors in \eqref{eq:working-posterior},
+To decouple the multi-user linear observations in \eqref{eq:mmv} from the
+non-separable channel priors and device activity priors,
 we adopt an MP framework \cite{ma2015} based on the
 sum-product rule and expectation propagation (EP) \cite{minka2001}.
 As illustrated on the factor graph in Fig.~\ref{fig:receiver-structure},
 the framework iterates between two modules: a linear estimator that
-resolves inter-user coupling across the $Q$ pilot frames separately for
-each column $\mathbf x_j$ using $p(\mathbf y_j\mid\mathbf x_j)$, and a
-joint denoiser that incorporates $p(\mathbf H_k)$ and $p(\alpha_k)$
-independently for each device block $\mathbf X_k$.
+resolves inter-user coupling across the $Q$ pilot frames, and a
+joint denoiser that incorporates the channel and activity priors
+independently for each device.
 Table~\ref{tab:message-notation} summarizes the message parameters.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{factor_graph.pdf}
-\caption{Factor graph of the joint posterior distribution. Circles and squares
-denote variables and factors, respectively.}
+\caption{Factor graph with the Gaussian likelihood $q_{\mathbf y}$.
+Circles and squares denote variables and factors, respectively.}
 \label{fig:receiver-structure}
 \end{figure}
 
@@ -34,16 +33,17 @@ denote variables and factors, respectively.}
 Notation & Description \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{Linear estimation}} \\
-$\widehat{\mathbf A},\widehat\sigma^2$ & Estimated effective pilot matrix and noise variance \\
+$\widetilde{\mathbf X}_k,\widetilde{\mathbf H}_k$ & Channel matrices after the phase transformation \\
+$\overline{\mathbf A},\widehat\sigma^2$ & Pilot matrix and noise variance \\
 $\mathbf X_{\mathsf A}^{\rm pri},v_{\mathsf A}^{\rm pri}$ & Prior mean and variance \\
 $\mathbf X_{\mathsf A}^{\rm post},v_{\mathsf A}^{\rm post}$ & Posterior mean and variance \\
 $\mathbf X_{\mathsf A}^{\rm ext},v_{\mathsf A}^{\rm ext}$ & Extrinsic mean and variance \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{Joint denoising}} \\
-$\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri}$ & Prior mean of $\mathbf X_k$ and variance \\
-$\mathbf X_{k,\mathsf B}^{\rm post},v_{\mathsf B}^{\rm post}$ & Posterior mean and average variance of $\mathbf X_k$ \\
-$\mathbf X_{k,\mathsf B}^{\rm ext},v_{\mathsf B}^{\rm ext}$ & Extrinsic mean of $\mathbf X_k$ and variance \\
-$\mathbf H_k^{\rm post},\tau^{\rm post}$ & Posterior channel mean and average variance under the active hypothesis \\
+$\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri}$ & Prior mean of $\widetilde{\mathbf X}_k$ and variance \\
+$\mathbf X_{k,\mathsf B}^{\rm post},v_{\mathsf B}^{\rm post}$ & Posterior mean and average variance of $\widetilde{\mathbf X}_k$ \\
+$\mathbf X_{k,\mathsf B}^{\rm ext},v_{\mathsf B}^{\rm ext}$ & Extrinsic mean of $\widetilde{\mathbf X}_k$ and variance \\
+$\mathbf H_k^{\rm post},\tau^{\rm post}$ & Conditional mean of $\widetilde{\mathbf H}_k$ and average variance \\
 $\mathbf H_k^{\rm ext},\tau^{\rm ext}$ & Gaussian site mean and variance \\
 $p_k$ & Approximation to $p^\star$ in \eqref{eq:local-activity} \\
 \bottomrule
@@ -53,34 +53,69 @@ $p_k$ & Approximation to $p^\star$ in \eqref{eq:local-activity} \\
 \subsection{Linear Estimation}
 \label{sec:linear-estimation}
 
-In each iteration, the linear estimator receives a Gaussian prior message
-$\CN(\mathbf x_j;\mathbf x_{j,\mathsf A}^{\rm pri},v_{\mathsf A}^{\rm pri}\I_{KN})$
-from the joint denoiser for each column $j=1,\ldots,MN$, with scalar
-variance $v_{\mathsf A}^{\rm pri}>0$.
-Using the estimated effective pilot matrix $\widehat{\mathbf A}$ and noise
-variance $\widehat\sigma^2$ (Section~\ref{sec:frontend}), both this message and
-the column likelihood
-$p(\mathbf y_j\mid\mathbf x_j)=\CN(\mathbf y_j;\widehat{\mathbf A}\mathbf x_j,\widehat\sigma^2\I_Q)$
-are Gaussian; their product therefore forms a Gaussian belief with linear MMSE
-posterior means, stacked column-wise, and a common per-column posterior
-covariance:
+Estimating the paths separately in \eqref{eq:mmv} would require $L_k$
+channel matrices for device $k$. To pass a single matrix per device to
+the joint denoiser, we combine the paths using their relative phases at
+frame $q_0=\lfloor(Q-1)/2\rfloor$. This choice minimizes the largest
+frame separation $\max_{0\leq q<Q}|q-q_0|$.
+For given inter-frame phases, let
+$r_{k\ell}=e^{\mathrm jq_0(\beta_{k\ell}-\beta_{k1})}$.
+We define
+$\widetilde{\mathbf H}_k=\sum_\ell r_{k\ell}\mathbf H_{k\ell}$,
+$\widetilde{\mathbf X}_{k\ell}=r_{k\ell}\mathbf X_{k\ell}$, and
+$\widetilde{\mathbf X}_k=\sum_\ell\widetilde{\mathbf X}_{k\ell}
+=\alpha_k\widetilde{\mathbf H}_k$.
+The channel in \eqref{eq:target-channel} is then
+$\mathbf X_k=\sum_\ell r_{k\ell}^*\widetilde{\mathbf X}_{k\ell}$.
+
+With $\widetilde{\mathbf A}_{k\ell}=r_{k\ell}^{-1}\mathbf A_{k\ell}$, let
+\begin{equation*}
+ \overline{\mathbf A}_k=\frac{1}{L_k}\sum_{\ell=1}^{L_k}\widetilde{\mathbf A}_{k\ell},
+ \qquad
+ \Delta\mathbf A_{k\ell}=\widetilde{\mathbf A}_{k\ell}-\overline{\mathbf A}_k.
+\end{equation*}
+Then \eqref{eq:mmv} becomes
+\begin{equation*}
+ \mathbf Y=\sum_k\overline{\mathbf A}_k\widetilde{\mathbf X}_k
+ +\sum_{k,\ell}\Delta\mathbf A_{k\ell}\widetilde{\mathbf X}_{k\ell}+\mathbf W.
+\end{equation*}
+In frame $q$, the relative phase of path $\ell$ with respect to path 1
+after the transformation is $(q-q_0)(\beta_{k\ell}-\beta_{k1})$.
+Thus, the second sum vanishes at $q_0$ and remains small when the
+relative phases vary little over the pilot block. We neglect this sum
+during MP and use the residual after MP to estimate its effect on
+$\mathbf X_k$ in Section~\ref{sec:phase-estimation}.
+
+Let $\overline{\mathbf A}=[\overline{\mathbf A}_1,\ldots,\overline{\mathbf A}_K]$
+and let $\widetilde{\mathbf X}$ stack the $\widetilde{\mathbf X}_k$ in the same order as $\mathbf X$.
+With $\mathbf y=\vect(\mathbf Y)$, the resulting Gaussian likelihood is
+\begin{equation*}
+ q_{\mathbf y}(\widetilde{\mathbf X})
+ =\CN\bigl(\mathbf y;\vect(\overline{\mathbf A}\widetilde{\mathbf X}),
+ \widehat\sigma^2\I_{QMN}\bigr).
+\end{equation*}
+Since the noise is white and the incoming Gaussian message has variance
+$v_{\mathsf A}^{\rm pri}$ per coefficient, the linear MMSE estimator
+applies the same matrix
+\begin{equation*}
+ \mathbf L=v_{\mathsf A}^{\rm pri}\overline{\mathbf A}^{\mathsf H}
+ \bigl(v_{\mathsf A}^{\rm pri}\overline{\mathbf A}\overline{\mathbf A}^{\mathsf H}
+ +\widehat\sigma^2\I_Q\bigr)^{-1}
+\end{equation*}
+to all $MN$ columns. The posterior mean and the average of the diagonal
+entries of the posterior covariance are therefore
 \begin{align}
  \mathbf X_{\mathsf A}^{\rm post}
  &=\mathbf X_{\mathsf A}^{\rm pri}
- +v_{\mathsf A}^{\rm pri}\widehat{\mathbf A}^{\mathsf H}\notag\\
- &\quad\times(\widehat\sigma^2\I_Q+v_{\mathsf A}^{\rm pri}\widehat{\mathbf A}\widehat{\mathbf A}^{\mathsf H})^{-1}
- (\mathbf Y-\widehat{\mathbf A}\mathbf X_{\mathsf A}^{\rm pri}),
+ +\mathbf L(\mathbf Y-\overline{\mathbf A}\mathbf X_{\mathsf A}^{\rm pri}),
  \label{eq:linear-mean}\\
- \bm\Sigma_{\mathsf A}^{\rm post}
- &=((v_{\mathsf A}^{\rm pri})^{-1}\I_{KN}+\widehat\sigma^{-2}\widehat{\mathbf A}^{\mathsf H}\widehat{\mathbf A})^{-1}.
+ v_{\mathsf A}^{\rm post}
+ &=v_{\mathsf A}^{\rm pri}
+ \left(1-\frac{\tr(\mathbf L\overline{\mathbf A})}{KN}\right).
  \label{eq:linear-variance}
 \end{align}
-Under EP, approximating the posterior covariance by the scalar
-variance $v_{\mathsf A}^{\rm post}=\tr(\bm\Sigma_{\mathsf A}^{\rm post})/(KN)$
-yields the projected Gaussian belief
-$\CN(\mathbf x_j;\mathbf x_{j,\mathsf A}^{\rm post},v_{\mathsf A}^{\rm post}\I_{KN})$
-and preserves an additive white Gaussian noise (AWGN) form for the message
-passed to the joint denoiser.
+The EP projection assigns this variance to each coefficient, yielding
+an additive white Gaussian noise (AWGN) model for the joint denoiser.
 
 To obtain the extrinsic message, we divide the projected Gaussian belief
 by the prior message from the joint denoiser. The extrinsic variance and
@@ -95,8 +130,9 @@ mean are given by
  \label{eq:linear-extrinsic-mean}
 \end{align}
 We partition $\mathbf X_{\mathsf A}^{\rm ext}$ into per-device blocks
-$\mathbf X_{k,\mathsf A}^{\rm ext}$. The prior messages to the joint
-denoiser are then specified by
+$\mathbf X_{k,\mathsf A}^{\rm ext}$. Before damping and variance calibration
+as described in Section~\ref{sec:variance-update}, the prior parameters
+of the joint denoiser are
 $\mathbf X_{k,\mathsf B}^{\rm pri}=\mathbf X_{k,\mathsf A}^{\rm ext}$
 and $v_{\mathsf B}^{\rm pri}=v_{\mathsf A}^{\rm ext}$.
 
@@ -106,21 +142,21 @@ and $v_{\mathsf B}^{\rm pri}=v_{\mathsf A}^{\rm ext}$.
 The Gaussian extrinsic message from the linear estimator has a scalar
 variance and therefore factorizes across the $K$ device blocks into
 independent Gaussian likelihoods
-$\CN(\vect(\mathbf X_k);\vect(\mathbf X_{k,\mathsf B}^{\rm pri}),v_{\mathsf B}^{\rm pri}\I_D)$,
+$\CN(\vect(\widetilde{\mathbf X}_k);\vect(\mathbf X_{k,\mathsf B}^{\rm pri}),v_{\mathsf B}^{\rm pri}\I_D)$,
 yielding the decoupled per-device pseudo-observation model
 \begin{equation}
  \begin{gathered}
- \mathbf X_{k,\mathsf B}^{\rm pri}=\alpha_k \mathbf H_k+\mathbf W_k,\\
+ \mathbf X_{k,\mathsf B}^{\rm pri}=\alpha_k \widetilde{\mathbf H}_k+\mathbf W_k,\\
  \vect(\mathbf W_k)\sim\CN(\mathbf0,v_{\mathsf B}^{\rm pri}\I_D),
  \end{gathered}
  \label{eq:pseudo-awgn}
 \end{equation}
-where $\mathbf H_k\sim p(\mathbf H_k)$ and $D=MN^2$.
-In \eqref{eq:pseudo-awgn}, $\mathbf X_k=\alpha_k\mathbf H_k$ couples the
+where $\widetilde{\mathbf H}_k$ follows the channel prior.
+In \eqref{eq:pseudo-awgn}, $\widetilde{\mathbf X}_k=\alpha_k\widetilde{\mathbf H}_k$ couples the
 discrete indicator $\alpha_k\in\{0,1\}$ with the continuous channel
-$\mathbf H_k$; when $\alpha_k=0$, $\mathbf X_k=\mathbf 0$ and
-$\mathbf X_{k,\mathsf B}^{\rm pri}$ carries no information about $\mathbf H_k$.
-Inferring $\mathbf X_k$ therefore decomposes into estimating $\mathbf H_k$
+$\widetilde{\mathbf H}_k$; when $\alpha_k=0$, $\widetilde{\mathbf X}_k=\mathbf 0$ and
+$\mathbf X_{k,\mathsf B}^{\rm pri}$ carries no information about $\widetilde{\mathbf H}_k$.
+Inferring $\widetilde{\mathbf X}_k$ therefore decomposes into estimating $\widetilde{\mathbf H}_k$
 under $\alpha_k=1$, estimating the activity probability, and computing the
 projected Gaussian belief and extrinsic message.
 
@@ -129,31 +165,31 @@ projected Gaussian belief and extrinsic message.
 
 Conditioned on the active hypothesis $\alpha_k=1$, \eqref{eq:pseudo-awgn}
 reduces to a standard AWGN observation of
-$\mathbf H_k$.
-Combining this Gaussian likelihood with the channel prior $p(\mathbf H_k)$
+$\widetilde{\mathbf H}_k$.
+Combining this Gaussian likelihood with the channel prior $p(\widetilde{\mathbf H}_k)$
 yields an MMSE channel denoising problem.
 Following the scalar-variance approximation in EP, we represent the belief
-of $\mathbf H_k$ under $\alpha_k=1$ by a Gaussian distribution with
+of $\widetilde{\mathbf H}_k$ under $\alpha_k=1$ by a Gaussian distribution with
 posterior mean $\mathbf H_k^{\rm post}$ and average posterior variance
 $\tau^{\rm post}$ across all devices and channel coefficients,
 approximated by
 \begin{align}
  \mathbf H_k^{\rm post}&\approx
- \E[\mathbf H_k\mid\mathbf X_{k,\mathsf B}^{\rm pri},\alpha_k=1],
+ \E[\widetilde{\mathbf H}_k\mid\mathbf X_{k,\mathsf B}^{\rm pri},\alpha_k=1],
  \label{eq:conditional-channel-integrals}\\
  \tau^{\rm post}&\approx\frac1{KD}\sum_{k=1}^K\tr\operatorname{Cov}
- (\vect(\mathbf H_k)\mid\mathbf X_{k,\mathsf B}^{\rm pri},\alpha_k=1).
+ (\vect(\widetilde{\mathbf H}_k)\mid\mathbf X_{k,\mathsf B}^{\rm pri},\alpha_k=1).
  \label{eq:conditional-channel-variance}
 \end{align}
 However, evaluating \eqref{eq:conditional-channel-integrals} and
 \eqref{eq:conditional-channel-variance} requires high-dimensional
-integration over $p(\mathbf H_k)$.
+integration over $p(\widetilde{\mathbf H}_k)$.
 
 Furthermore, within EP, the prior contribution of the channel denoiser is
 represented by a Gaussian site
-$\CN(\vect(\mathbf H_k);\allowbreak\vect(\mathbf H_k^{\rm ext}),\tau^{\rm ext}\I_D)$.
+$\CN(\vect(\widetilde{\mathbf H}_k);\allowbreak\vect(\mathbf H_k^{\rm ext}),\tau^{\rm ext}\I_D)$.
 When $0<\tau^{\rm post}<v_{\mathsf B}^{\rm pri}$, dividing the
-Gaussian belief of $\mathbf H_k$ under $\alpha_k=1$ by the Gaussian
+Gaussian belief of $\widetilde{\mathbf H}_k$ under $\alpha_k=1$ by the Gaussian
 likelihood in \eqref{eq:pseudo-awgn} yields the site parameters
 \begin{align}
  \tau^{\rm ext}
@@ -183,7 +219,7 @@ yields the active and inactive likelihoods, respectively:
  p_{0,v}(\mathbf R)&=\CN(\vect(\mathbf R);\mathbf0,v\I_D),
  \label{eq:inactive-density}
 \end{align}
-where the expectation is taken over $\mathbf H\sim p(\mathbf H)$.
+where the expectation is taken over the prior of $\widetilde{\mathbf H}_k$.
 
 Based on \eqref{eq:query-densities}--\eqref{eq:inactive-density} and Bayes'
 rule with the activity prior $\Pr(\alpha_k=1)=p$, the
@@ -198,16 +234,16 @@ $p^\star(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$, where
 Note that $p^\star(\mathbf R,v)$ depends on the observation solely through
 the likelihood ratio $p_{1,v}(\mathbf R)/p_{0,v}(\mathbf R)$;
 while $p_{0,v}(\mathbf R)$ is a zero-mean Gaussian density, $p_{1,v}(\mathbf R)$
-requires integrating over $p(\mathbf H)$.
+requires integrating over the channel prior.
 
 \subsubsection{Joint Estimation and Extrinsic Message}
 \label{sec:joint-extrinsic}
 
 Combining the Gaussian belief $(\mathbf H_k^{\rm post},\tau^{\rm post})$ under
 $\alpha_k=1$ with $p_k\approx p^\star(\mathbf X_{k,\mathsf B}^{\rm pri},v_{\mathsf B}^{\rm pri})$
-gives a Bernoulli--Gaussian belief for $\mathbf X_k$. Matching its first
+gives a Bernoulli--Gaussian belief for $\widetilde{\mathbf X}_k$. Matching its first
 and second moments, we obtain the projected Gaussian belief
-$\CN(\vect(\mathbf X_k);\allowbreak\vect(\mathbf X_{k,\mathsf B}^{\rm post}),v_{\mathsf B}^{\rm post}\I_D)$,
+$\CN(\vect(\widetilde{\mathbf X}_k);\allowbreak\vect(\mathbf X_{k,\mathsf B}^{\rm post}),v_{\mathsf B}^{\rm post}\I_D)$,
 with mean
 \begin{equation}
  \mathbf X_{k,\mathsf B}^{\rm post}=p_k\mathbf H_k^{\rm post},
@@ -235,8 +271,7 @@ extrinsic variance and mean:
        -\frac{\mathbf X_{k,\mathsf B}^{\rm pri}}{v_{\mathsf B}^{\rm pri}}\right).
  \label{eq:nonlinear-extrinsic-mean}
 \end{align}
-The extrinsic message in
-\eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean} is
-passed back to the linear estimator as its prior for the next iteration,
-i.e., $\mathbf X_{k,\mathsf A}^{\rm pri}=\mathbf X_{k,\mathsf B}^{\rm ext}$
+Without damping, \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}
+give the prior parameters of the linear estimator for the next iteration as
+$\mathbf X_{k,\mathsf A}^{\rm pri}=\mathbf X_{k,\mathsf B}^{\rm ext}$
 and $v_{\mathsf A}^{\rm pri}=v_{\mathsf B}^{\rm ext}$.

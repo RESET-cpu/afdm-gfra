@@ -7,16 +7,18 @@
 GP-MP executes in two stages: receiver initialization followed by iterative
 message passing (Fig.~\ref{fig:learned-receiver} and
 Algorithm~\ref{alg:gp-mp-ccd}).
-First, the receiver estimates $\widehat\sigma^2$ and any unknown inter-frame
-phases to form $\widehat{\mathbf A}$, normalizes the observations to match the
-denoiser training scale, and precomputes the singular value decomposition (SVD)
-of $\widehat{\mathbf A}$ (Section~\ref{sec:frontend}).
-Then, in each iteration, the linear estimator combines the multi-frame pilots
-and forwards decoupled estimates to the joint denoiser, where the denoiser
-computes $(\mathbf H_k^{\rm post},\tau^{\rm post})$
-(Sections~\ref{sec:score-denoising} and~\ref{sec:conditional-error}) and
-\eqref{eq:activity-probability} updates $p_k$; stabilized extrinsic messages
-(Section~\ref{sec:variance-update}) are then returned to the linear estimator.
+Initialization estimates the noise variance and any unknown inter-frame
+phases, normalizes the observations, and constructs the linear estimator
+in Section~\ref{sec:linear-estimation}.
+In each iteration, the linear estimator passes its extrinsic mean and variance
+to the joint denoiser. The mean network, second-order network, and activity
+classifier provide the channel moments and activity probabilities, from which
+extrinsic messages are returned to the linear estimator.
+When the path phases are known, the pilot matrix remains fixed throughout
+MP. We use the final residual to account for the relative phase
+rotations among the paths when estimating $\mathbf X_k$.
+When the phases are unknown, we estimate a common phase increment for
+each device and refine it during MP.
 
 \begin{figure}[!t]
 \centering
@@ -29,74 +31,84 @@ computes $(\mathbf H_k^{\rm post},\tau^{\rm post})$
 \begin{algorithmic}[1]
 \setlength{\itemsep}{0.75pt}
  \Require $\mathbf Y$, $\{\mathbf p_{qk}\}$, available phases, $p$, trained
- denoiser and classifier.
- \Ensure $\{s\mathbf X_{k,\mathsf B}^{\rm post},s\mathbf H_k^{\rm post},p_k,\widehat\alpha_k\}_{k=1}^K$.
- \State Estimate $\widehat\sigma^2$ by \eqref{eq:noise-estimation} and any unknown phases via \eqref{eq:phase-objective}; construct $\widehat{\mathbf A}$, normalize $(\mathbf Y,\widehat\sigma^2)$ by $(s,s^2)$, and precompute the SVD of $\widehat{\mathbf A}$.
- \State Initialize $\mathbf X_{\mathsf A}^{{\rm pri},(0)}\gets\mathbf0$, $v_{\mathsf A}^{{\rm pri},(0)}\gets p\widehat P_H$, $\mathbf H_k^{\rm ext}\gets\mathbf0$, $\tau^{\rm ext}\gets1$, and $\kappa^{(1)}\gets1$; draw $L_z$ Rademacher vectors per device.
+ mean network, second-order network, and classifier.
+ \Ensure $\{\widehat{\mathbf X}_k,\widehat{\mathbf H}_k,p_k,\widehat\alpha_k\}_{k=1}^K$.
+ \State Estimate $\widehat\sigma^2$ and any unknown phases; normalize $(\mathbf Y,\widehat\sigma^2)$ by $(s,s^2)$ and form $\overline{\mathbf A}$ as in Section~\ref{sec:linear-estimation}.
+ \State Initialize $\mathbf X_{\mathsf A}^{{\rm pri},(0)}\gets\mathbf0$, $v_{\mathsf A}^{{\rm pri},(0)}\gets p$, $\mathbf H_k^{\rm ext}\gets\mathbf0$, $\tau^{\rm ext}\gets1$, and $\kappa^{(1)}\gets1$.
  \For{$i=1,\ldots,I_{\max}$}
   \Statex \hspace{\algorithmicindent}\textit{\% Linear estimation}
   \State Update $(\mathbf X_{\mathsf A}^{\rm ext},v_{\mathsf A}^{\rm ext})$ by \eqref{eq:linear-mean}--\eqref{eq:linear-extrinsic-mean}.
-  \State Partition $\mathbf X_{\mathsf A}^{\rm ext}$ into $\{\mathbf X_{k,\mathsf B}^{\rm pri}\}$, set $\bar v_{\mathsf B}\gets v_{\mathsf A}^{\rm ext}$ ($i=1$) or damp by \eqref{eq:input-damping}--\eqref{eq:input-variance-damping} ($i\geq2$), and set $v_{\mathsf B}^{\rm pri}\gets\kappa^{(i)}\bar v_{\mathsf B}$.
+  \State Partition $\mathbf X_{\mathsf A}^{\rm ext}$ into $\{\mathbf X_{k,\mathsf B}^{\rm pri}\}$ and set $\bar v_{\mathsf B}\gets v_{\mathsf A}^{\rm ext}$; damp by \eqref{eq:input-damping}--\eqref{eq:input-variance-damping} if a previous input is available, then set $v_{\mathsf B}^{\rm pri}\gets\kappa^{(i)}\bar v_{\mathsf B}$.
   \Statex \hspace{\algorithmicindent}\textit{\% Joint denoising}
-  \State Compute $\mathbf H_k^{\rm post}$, $\widehat\tau_k$, and $p_k$ via the denoiser, \eqref{eq:derivative-trace}, and \eqref{eq:activity-probability}, and set $\tau^{\rm post}\gets K^{-1}\sum_{k=1}^K\widehat\tau_k$.
+  \State Evaluate the mean network, \eqref{eq:derivative-trace}, and \eqref{eq:activity-probability}; set $\tau^{\rm post}\gets K^{-1}\sum_{k=1}^K\tau_k^{\rm post}$.
   \State Enforce $\tau^{\rm post}\geq\tau_{\min}$; if $\tau^{\rm post}<v_{\mathsf B}^{\rm pri}$, update $(\tau^{\rm ext},\mathbf H_k^{\rm ext})$ by \eqref{eq:site-update}--\eqref{eq:site-mean}, then form $(\tau^{\rm post},\mathbf H_k^{\rm post})$ via \eqref{eq:conditional-moments}--\eqref{eq:conditional-channel-mean}.
   \State Update $(\mathbf X_{k,\mathsf B}^{\rm post},v_{\mathsf B}^{\rm post})$ by \eqref{eq:mixture}--\eqref{eq:joint-average-variance} and update $\kappa^{(i+1)}$ via \eqref{eq:query-variance-target}.
   \State Compute $(\mathbf X_{k,\mathsf B}^{\rm ext},v_{\mathsf B}^{\rm ext})$ by \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean} with variance clipping, and damp $(\mathbf X_{k,\mathsf A}^{{\rm pri},(i)},v_{\mathsf A}^{{\rm pri},(i)})$ for $i\geq2$.
+  \State If $i<I_{\max}$ and the activity decisions are stable with an accepted Gaussian-site update, retain the first such estimates for \eqref{eq:path-coefficient-mean} when the phases are known, or refine the unknown phases by \eqref{eq:phase-refinement}.
   \If{convergence criterion is met}
    \State \textbf{break}
   \EndIf
  \EndFor
+ \State Compute $(\widehat{\mathbf X}_k,\widehat{\mathbf H}_k)$ by \eqref{eq:channel-estimate-output}.
  \State Set $\widehat\alpha_k=1$ if $p_k\geq0.5$, and $\widehat\alpha_k=0$ otherwise.
- \State \Return $\{s\mathbf X_{k,\mathsf B}^{\rm post},s\mathbf H_k^{\rm post},p_k,\widehat\alpha_k\}_{k=1}^K$.
+ \State \Return $\{\widehat{\mathbf X}_k,\widehat{\mathbf H}_k,p_k,\widehat\alpha_k\}_{k=1}^K$.
 \end{algorithmic}
 \vspace{3pt}\hrule
 \end{minipage}
 \end{figure}
 
 \subsection{Parameter Estimation and Numerical Implementation}
-\subsubsection{Receiver Initialization}
+\subsubsection{Parameter Estimation}
 \label{sec:frontend}
 \label{sec:phase-estimation}
 
-Initialization computes $\widehat\sigma^2$, $\widehat{\mathbf A}$, and the
-scaling factor once before MP and holds them fixed throughout iterations.
-
-Specifically, since only a small subset of devices is active in each block,
-the received signals span a low-dimensional spatial subspace across the
-$M$ receive antennas, so the signal covariance is low-rank.
-Let $\mathbf y_{qr}$ denote column $r$ of $\mathbf Y_q$, and let
-$\lambda_1\geq\cdots\geq\lambda_M$ be the eigenvalues of the spatial sample
-covariance matrix.
-The Wax--Kailath minimum description length criterion \cite{wax1985}
-provides the signal-subspace rank estimate $\widehat r_{\rm s}$, and
-averaging the remaining noise-subspace eigenvalues for $QN>M\geq2$ yields
-the noise-variance estimate:
+Under the low-rank spatial signal model, the noise-subspace eigenvalues
+of the spatial covariance matrix equal the noise variance.
+Let $\lambda_1\geq\cdots\geq\lambda_M$ denote the eigenvalues of the
+sample covariance matrix. For $QN>M\geq2$, we estimate the signal-subspace
+rank $\widehat r_{\rm s}$ using the Wax--Kailath minimum description
+length criterion \cite{wax1985} and average the remaining eigenvalues:
 \begin{align}
- \widehat{\mathbf R}_y&=\frac1{QN}\sum_{q=0}^{Q-1}\sum_{r=0}^{N-1}
- \mathbf y_{qr}\mathbf y_{qr}^{\mathsf H},
+ \widehat{\mathbf R}_y&=\frac1{QN}\sum_{q=0}^{Q-1}
+ \mathbf Y_q\mathbf Y_q^{\mathsf H},
  \label{eq:sample-spatial-covariance}\\
  \widehat\sigma^2&=\frac{\sum_{i=\widehat r_{\rm s}+1}^{M}\lambda_i}
  {M-\widehat r_{\rm s}}.
  \label{eq:noise-estimation}
 \end{align}
 
-Next, when the inter-frame phases $\{\beta_k\}$ are unknown, we estimate
-them from the pilots via marginal likelihood maximization~\cite{tipping2003}.
-Let $\mathbf Y_{\rm s}=[\mathbf Y_0,\ldots,\mathbf Y_{Q-1}]^{\mathsf T}\in\mathbb C^{QN\times M}$
-stack the per-frame observations, and recall from \eqref{eq:physical-channel}
-that all paths of device $k$ share the Doppler shift $\nu_k$.
-Since the delay spread is much smaller than $T_s$, we approximate their
-combined pilot response by a single path to estimate $\beta_k$.
-We absorb the CPP time-offset phase and the constant phase associated
-with $c_1d^2$ in $\mathbf G(d,\nu;0)$ into the effective antenna gain.
-The resulting pilot response vector is given by
+The denoiser is trained on channels normalized by the root mean square
+$s$ of the training channel coefficients. After estimating the noise
+variance and any unknown phases, we therefore divide $\mathbf Y$ by $s$
+and $\widehat\sigma^2$ by $s^2$ for MP.
+The normalized channels have unit average power per coefficient, so the
+activity prior $p$ gives the initial variance. The final channel estimates
+are rescaled by $s$.
+
+When the path phases are unknown, \eqref{eq:effective-pilot} involves
+$\sum_k L_k$ phase increments to be estimated.
+The long satellite-to-ground distance yields a small angular spread among
+the propagation paths, so the satellite-induced Doppler component is
+approximately common to these paths~\cite{huang2026,li2023}.
+We therefore neglect the path-dependent Doppler component due to device
+motion in the phase estimator. This low-complexity approximation reduces
+the number of unknowns to $K$, with one phase increment $\beta_k$ per device.
+
+Since the delay spread is much smaller than the sampling interval $T_s$,
+we approximate the combined pilot response by that of a single path
+when initializing $\beta_k$. Let
+$\mathbf Y_{\rm s}=[\mathbf Y_0,\ldots,\mathbf Y_{Q-1}]^{\mathsf T}\in\mathbb C^{QN\times M}$
+stack the observations. After absorbing the constant path phase into the
+antenna gains, a candidate response is
 \begin{equation}
- [\mathbf h_k^{\rm p}(d,\nu)]_{qN+r}
- =e^{\mathrm j2\pi(\nu qT_{\rm frame}-c_1d^2)}
+ [\mathbf h_k^{\rm p}(d,\nu,\beta)]_{qN+r}
+ =e^{\mathrm jq\beta}
  [\mathbf G(d,\nu;0)\mathbf p_{qk}]_r.
  \label{eq:phase-atom}
 \end{equation}
-Denoting $\mathbf h_k^{\rm p}=\mathbf h_k^{\rm p}(d_k,\nu_k)$, the
+Here, $(d,\nu)$ specify a candidate response within a frame, while $\beta$
+is searched independently over a discrete phase grid.
+Denoting $\mathbf h_k^{\rm p}=\mathbf h_k^{\rm p}(d_k,\nu_k,\beta_k)$, the
 observations can be expressed as
 $\mathbf Y_{\rm s}\approx\sum_{k=1}^K\mathbf h_k^{\rm p}\mathbf b_k^{\mathsf T}
 +\mathbf W_{\rm s}$,
@@ -105,7 +117,8 @@ across the receive antennas and $\mathbf W_{\rm s}$ is the noise matrix.
 To promote device-level sparsity and eliminate the $M$-dimensional gain
 vectors, we assign independent Gaussian priors
 $\mathbf b_k\sim\CN(\mathbf0,\gamma_k\I_M)$ with $\gamma_k\geq0$.
-Integrating out $\{\mathbf b_k\}$ yields the negative log marginal likelihood:
+Integrating out $\{\mathbf b_k\}$ yields the negative log marginal
+likelihood~\cite{tipping2003}:
 \begin{align}
  \mathbf S&=\widehat\sigma^2\I_{QN}
  +\sum_{k=1}^K\gamma_k\mathbf h_k^{\rm p}\mathbf h_k^{{\rm p},\mathsf H},
@@ -114,20 +127,115 @@ Integrating out $\{\mathbf b_k\}$ yields the negative log marginal likelihood:
  \frac1M\tr(\mathbf Y_{\rm s}^{\mathsf H}\mathbf S^{-1}\mathbf Y_{\rm s}).
  \label{eq:phase-objective}
 \end{align}
-The objective $\mathcal L$ is minimized by coordinate updates, where each
-$\gamma_k$ is updated in closed form and $(d_k,\nu_k)$ is refined via a
-bound-constrained quasi-Newton method.
-The resulting inter-frame phases $\{\widehat\beta_k\}$ determine
-$\widehat{\mathbf A}$ through
-\mbox{\eqref{eq:twc-frame-channel}--\eqref{eq:effective-pilot}}.
+For fixed responses of the other devices, the contribution of device $k$
+to \eqref{eq:phase-covariance} has rank at most one. Let $\mathbf S_{-k}$
+denote the covariance excluding device $k$. The determinant and trace in
+\eqref{eq:phase-objective} then depend on the candidate response through
+$u_k=\mathbf h_k^{{\rm p},\mathsf H}\mathbf S_{-k}^{-1}\mathbf h_k^{\rm p}$
+and $t_k=\|\mathbf h_k^{{\rm p},\mathsf H}\mathbf S_{-k}^{-1}\mathbf Y_{\rm s}\|^2$.
+Minimizing \eqref{eq:phase-objective} over $\gamma_k\geq0$ gives
+$\gamma_k=\max\{0,(t_k/(Mu_k)-1)/u_k\}$.
+Including device $k$ leaves the objective unchanged for $t_k/u_k\leq M$.
+Above this threshold, the decrease in \eqref{eq:phase-objective} grows
+with $t_k/u_k$.
+Thus, we select the candidate with the largest $t_k/u_k$.
 
-Finally, to match the training scale of the denoiser, the training channels
-and online observations $\mathbf Y$ are divided by the root mean square
-$s$ of the channel coefficients in the training set, and $\widehat\sigma^2$
-is divided by $s^2$; upon termination, the channel estimates are rescaled by
-$s$ (Algorithm~\ref{alg:gp-mp-ccd}).
-The initial channel power $\widehat P_H$ is set to the average of
-$\norm{\mathbf H}_F^2/D$ over the normalized training channels.
+To avoid evaluating \eqref{eq:phase-objective} over the full delay,
+Doppler, and phase grids, we use normalized pilot correlations to retain
+a few candidates per device. We then apply the selection criterion to
+the devices in descending order of their peak correlations.
+The resulting phase estimates give
+$\overline{\mathbf A}_k=\diag\{e^{\mathrm jq\widehat\beta_k}\}_{q=0}^{Q-1}\mathbf P_k$.
+Under this common-phase approximation,
+$r_{k\ell}=1$ and $\Delta\mathbf A_{k\ell}=\mathbf0$ for every path.
+
+During MP, the estimated channel means account for all paths of each
+device, allowing us to refine the phases without the single-path
+approximation in \eqref{eq:phase-atom}. Let $\mathbf Z_{qk}$ denote the
+predicted contribution of device $k$ in frame $q$. After subtracting
+the other devices' contributions, the remaining observation and its
+correlation with $\mathbf Z_{qk}$ are
+$\mathbf V_{qk}=\mathbf Y_q-\sum_{j\ne k}\mathbf Z_{qj}$ and
+$c_{qk}=\tr(\mathbf V_{qk}^{\mathsf H}\mathbf Z_{qk})$.
+An offset $\delta$ rotates the prediction in frame $q$ by $q\delta$
+without changing its energy. A further rotation common to all frames
+can make the summed correlation real and nonnegative. Minimizing the
+squared residual thus amounts to maximizing the magnitude of this sum,
+\begin{equation}
+ \delta_k=\underset{\delta\in\mathcal D}{\arg\max}
+ \left|\sum_{q=0}^{Q-1}e^{\mathrm jq\delta}c_{qk}\right|,
+ \qquad \widehat\beta_k\leftarrow\widehat\beta_k+\delta_k,
+ \label{eq:phase-refinement}
+\end{equation}
+where $\mathcal D$ is a grid centered at zero. Writing
+$z_k=\sum_q e^{\mathrm jq\delta_k}c_{qk}$, we accept the correction only
+if it improves on the zero offset, i.e., $|z_k|>|\sum_q c_{qk}|$.
+The optimal rotation $g_k=z_k^*/|z_k|$ then applies to both the
+outgoing channel mean and the Gaussian-site mean.
+
+Since the residual depends on the other devices' channel estimates,
+refinement begins once the activity decisions stabilize and the
+Gaussian-site update is accepted. In at most two sweeps, we visit devices
+with $p_k\geq0.5$ in descending order of $p_k$, updating the residual
+after each accepted correction. For $Q>1$, the 65 offsets in
+$[-\pi/(4(Q-1)),\pi/(4(Q-1))]$ limit the accumulated phase correction
+over the block to $\pi/4$ per sweep. For $Q=1$, no phase search is needed.
+
+When the path phases are known, the target channel in
+\eqref{eq:target-channel} and the channel estimated by MP differ by
+the relative phase rotations. With $\bar b_k=L_k^{-1}\sum_{\ell=1}^{L_k}r_{k\ell}^*$,
+we have
+\begin{equation*}
+ \mathbf X_k=\bar b_k\widetilde{\mathbf X}_k
+ +\sum_\ell(r_{k\ell}^*-\bar b_k)\widetilde{\mathbf X}_{k\ell}.
+\end{equation*}
+The same path matrices appear in the second sum of the observation
+in Section~\ref{sec:linear-estimation}. We can therefore estimate the
+second term above from the residual of the final MP estimate.
+
+The common array response and small delay spread motivate approximating
+each path matrix by a scalar multiple of the estimated device channel.
+We retain the channel means and activity probabilities
+at the first iteration before $I_{\max}$ at which the activity decisions
+are stable and the Gaussian-site update is accepted. Let $\mathcal S$
+contain the devices with retained probability $p_k^\circ\geq0.5$ and
+nonzero retained mean $\mathbf X_k^\circ$. For $k\in\mathcal S$, let
+$\mathbf U_k=\mathbf X_k^\circ/\|\mathbf X_k^\circ\|_F$ and approximate
+$\widetilde{\mathbf X}_{k\ell}$ by
+$\sqrt{D p_k^\circ/L_k}\,\xi_{k\ell}\mathbf U_k$,
+where the $\xi_{k\ell}$ are independent standard complex Gaussian
+variables. The resulting channel has expected squared Frobenius norm
+$D p_k^\circ$.
+
+For each $k\in\mathcal S$, the column of $\mathbf B$ associated with
+path $\ell$ is $\sqrt{D p_k^\circ/L_k}\,\vect(\Delta\mathbf A_{k\ell}\mathbf U_k)$.
+With the final MP estimates fixed, the vectorized residual is
+approximated by $\mathbf B\bm\xi+\vect(\mathbf W)$. The conditional
+mean of $\bm\xi$ is
+\begin{equation}
+ \widehat{\bm\xi}=(\mathbf B^{\mathsf H}\mathbf B+\widehat\sigma^2\I)^{-1}
+ \mathbf B^{\mathsf H}\vect\!\left(
+ \mathbf Y-\sum_k\overline{\mathbf A}_k\mathbf X_{k,\mathsf B}^{\rm post}\right).
+ \label{eq:path-coefficient-mean}
+\end{equation}
+Since the correction vanishes for an inactive device, its posterior
+mean equals its mean conditional on activity times the activity probability.
+We approximate the conditional mean by dividing the estimated correction
+by $p_k^\circ$, the probability used to form $\mathbf B$.
+Using the final probability $p_k$ for the effective channel gives
+\begin{equation}
+ \begin{aligned}
+ \widehat{\mathbf H}_k
+ &=s\left[\bar b_k\mathbf H_k^{\rm post}
+ +\sqrt{\frac{D}{L_k p_k^\circ}}\,\mathbf U_k
+ \sum_\ell(r_{k\ell}^*-\bar b_k)\widehat\xi_{k\ell}\right],\\
+ \widehat{\mathbf X}_k&=p_k\widehat{\mathbf H}_k.
+ \end{aligned}
+ \label{eq:channel-estimate-output}
+\end{equation}
+The correction is zero for devices outside $\mathcal S$. If no estimates
+were retained, $\mathcal S$ is empty. With a common phase increment,
+$\bar b_k=1$ and the correction vanishes.
 
 \subsubsection{Convergence Stabilization}
 \label{sec:variance-update}
@@ -166,11 +274,11 @@ The scaling factor is then updated smoothly as
 $\kappa^{(i+1)}=(1-\eta)\kappa^{(i)}+\eta v_{\rm tar}^{(i)}/\bar v_{\mathsf B}^{(i)}$.
 
 \paragraph*{2) Positive-Variance Safeguards and Termination}
-Since the Monte Carlo finite-difference divergence in
-\eqref{eq:derivative-trace} can occasionally produce a very small or
-nonpositive variance estimate, $\tau^{\rm post}$ is lower-bounded by
-$\tau_{\min}>0$. When $\tau^{\rm post}<v_{\mathsf B}^{\rm pri}$, the
-Gaussian site $(\mathbf H_k^{\rm ext},\tau^{\rm ext})$ is updated via
+The average variance obtained from the second-order network in
+\eqref{eq:derivative-trace} is lower-bounded by $\tau_{\min}>0$.
+When $\tau^{\rm post}<v_{\mathsf B}^{\rm pri}$, the current mean-network
+output and variance are used to update the Gaussian site
+$(\mathbf H_k^{\rm ext},\tau^{\rm ext})$ via
 \eqref{eq:site-update}--\eqref{eq:site-mean}; otherwise, the previous site is
 retained. Recombining the resulting site with the likelihood in
 \eqref{eq:pseudo-awgn} yields the safeguarded posterior variance and mean
@@ -187,41 +295,56 @@ which guarantees $0<\tau^{\rm post}<v_{\mathsf B}^{\rm pri}$. Similarly,
 clipping $v_{\mathsf B}^{\rm post}/v_{\mathsf B}^{\rm pri}$ within $(0,1)$ in
 \mbox{\eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}}
 ensures $v_{\mathsf B}^{\rm ext}>0$.
+The activity classifier uses the current mean-network output in both cases,
+as specified in Section~\ref{sec:density-ratio}.
 
-GP-MP terminates early if the hard activity decisions ($p_k\geq0.5$) remain
-unchanged and the relative changes in the posterior channel estimates,
-prior variance, variance calibration ratio, and activity probabilities
-remain below their respective tolerances over consecutive iterations.
-Otherwise, it terminates at $i=I_{\max}$.
+GP-MP terminates when the hard activity decisions remain unchanged and
+the channel estimates, input variance, and activity probabilities stabilize
+over their prescribed consecutive-iteration windows.
+The variance check also includes
+$|v_{\rm tar}-v_{\mathsf B}^{\rm pri}|/
+\max\{v_{\rm tar},v_{\mathsf B}^{\rm pri}\}$.
+Gaussian-site updates must be accepted with stable natural parameters,
+and the activity probabilities must agree with their running averages,
+updated as $\bar p_k^{(i)}=0.8\bar p_k^{(i-1)}+0.2p_k^{(i)}$.
+After a phase update, the affected linear factors are
+recomputed and the input damping history and convergence counters are reset.
+The iteration limit is $I_{\max}$.
 
 \subsection{Computational Complexity Analysis}
 \label{sec:complexity}
 
-Using precomputed chirp factors, $L$ AFDM frames require at most
+Using precomputed chirp factors, modulation of the useful samples in
+$L$ AFDM frames requires at most
 $LC_{\rm FFT}(N)+2LN$ complex multiplications, where $C_{\rm FFT}(n)$ is the cost of an
 $n$-point fast Fourier transform (FFT) or IFFT. For the same $LN$ useful symbols,
 OTFS requires $NC_{\rm FFT}(L)+2LC_{\rm FFT}(N)$ multiplications with separate
 transforms, or $NC_{\rm FFT}(L)$ with rectangular pulses as in~\cite{shen2025}
 and no transmit windowing~\cite{zou2021otfs}.
 
-For fixed phases and $Q\leq KN$, the receiver computes the SVD of
-$\widehat{\mathbf A}$ once per block and reuses it across iterations to
-avoid repeated $Q\times Q$ matrix inversions in
-\eqref{eq:linear-mean}--\eqref{eq:linear-variance}.
-The SVD and noise-variance estimation cost $O(KNQ^2)$ and $O(QNM^2+M^3)$
-operations per block, respectively.
-For phase estimation, the covariance computations require
-$O(K^3+Q^2N^2(K+M))$ operations per device update, where the
-$K^3$ term arises from a $K\times K$ matrix factorization using
-the Woodbury identity. The covariance inverse is reused in the
-delay--Doppler search, where each evaluation of the marginal-likelihood
-objective and its gradient requires $O(N^3+Q^2N^2+QNM)$ operations.
-Denoting the total phase-estimation cost by $C_{\rm phase}$ ($C_{\rm phase}=0$
-for known phases), each iteration requires $O(QKMN^2)$ operations for linear
-estimation and message updates and $K[(1+2L_z)C_\theta+C_\phi]$ operations for
-$1+2L_z$ denoiser passes and one classifier pass per device, where $C_\theta$
-and $C_\phi$ denote their single-device forward costs.
-Overall, $I$ iterations require
-$O(C_{\rm phase}+QNM^2+M^3+KNQ^2+I C_{\rm iter})$ operations, with
-$C_{\rm iter}=QKMN^2+K[(1+2L_z)C_\theta+C_\phi]$, and
-$O(QKN+KMN^2)$ memory for the pilot matrix, SVD factors, and messages.
+Let $C_\theta$, $C_\psi$, and $C_\phi$ denote the single-device forward
+costs of the mean network, second-order network, and classifier.
+Each MP iteration incurs a network cost of $K(C_\theta+C_\psi+C_\phi)$.
+For $Q\leq KN$, the matrix products and message moments, including the
+spatial covariances in the joint denoiser, cost $O(KMN^2(Q+M)+M^3)$.
+
+The singular value decomposition of
+$\overline{\mathbf A}$ costs $O(KNQ^2)$ and is reused while the phases
+remain fixed. Estimating the noise variance from the spatial covariance
+costs $O(QNM^2+M^3)$.
+
+For known path phases, forming $\overline{\mathbf A}$ costs
+$O(QN\sum_k L_k)$. With $J=\sum_{k\in\mathcal S}L_k$, forming
+$\mathbf B$ and solving \eqref{eq:path-coefficient-mean} after MP
+cost $O(QMNJ(N+J)+J^3)$ in total.
+Excluding network weights, the storage requirement is
+$O(QN\sum_k L_k+KMN^2+KM^2+QMNJ+J^2)$.
+
+When the phases are unknown, the receiver first estimates a common
+phase increment for each device.
+For $G$ precomputed delay--Doppler responses and $B_0$ phase grid points,
+pilot correlations and phase FFTs cost $O(KG[QN^2+QNM+MB_0\log B_0])$.
+With a fixed number of candidates per device, ranking them costs
+$O(K[K^3+(QN)^2(K+M)])$ and requires a $QN\times QN$ covariance inverse.
+Each local sweep over the 65 phase offsets costs $O(KQMN^2)$, plus
+$O(KNQ^2)$ to recompute the decomposition if the phases change.
