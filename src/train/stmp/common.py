@@ -10,7 +10,7 @@ from workspace import CONFIGS
 from workspace import repository_path
 from fileio import sha256
 
-DEFAULT_CONFIG = CONFIGS / 'training/STMP.json'
+DEFAULT_CONFIG = CONFIGS / 'training/stmp.json'
 
 
 def resolve(path):
@@ -24,7 +24,7 @@ def relative(path):
 
 def source_hashes():
     paths = [ROOT/'src/workspace.py', ROOT/'src/fileio.py', ROOT/'src/train/__init__.py']
-    for name in ('train/stmp', 'train/scores', 'receiver/baseline/stmp', 'receiver/common', 'receiver/frontend',
+    for name in ('train/stmp', 'train/scores', 'train/gp_mp', 'receiver/gp_mp', 'receiver/baseline/stmp', 'receiver/common', 'receiver/frontend',
                  'networks', 'scenario', 'waveform', 'channel'):
         directory = ROOT/'src'/name
         if not directory.is_dir():

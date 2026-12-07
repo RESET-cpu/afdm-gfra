@@ -11,14 +11,17 @@ from receiver.baseline.gnn import GNNASPLReceiver
 from receiver.baseline import offgrid_sbl as sbl
 
 class Denoisers:
-    def __init__(self, scale):
+    def __init__(self, scale, gamp_max_iterations):
         self.scale = scale
         self.cfg = read_json(CONFIGS/'baselines.json')
         self.off = read_json(CONFIGS/'offgrid_sbl.json')
         self.operator = np.eye(16, dtype=complex)[:, None, :]
         self.grid = AFDMGrid.from_operator(self.operator, **self.cfg['dictionary'])
         self.design = np.ascontiguousarray(self.grid.design * self.grid.norms[None, :])
-        self.cfg['methods']['gnn_aspl_ding2026']['checkpoint_path'] = str(ROOT/'models/gnn/checkpoint.pt')
+        gnn = self.cfg['methods']['gnn_aspl_ding2026']
+        gnn['checkpoint_path'] = str(ROOT / gnn['checkpoint_path'])
+        gamp = self.cfg['methods']['gamp_sbl_mmv']['solver']
+        gamp['iterations'] = min(gamp['iterations'], gamp_max_iterations)
         self.gnn = GNNASPLReceiver(self.cfg)
         self.settings = sbl.Settings(**self.off['methods']['offgrid_sbl']['solver'])
 

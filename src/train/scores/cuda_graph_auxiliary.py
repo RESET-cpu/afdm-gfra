@@ -10,6 +10,8 @@ from torch.nn import functional as F
 
 
 def score_forward(model, r, v):
+    if getattr(model, 'matched_conditional_mean', False):
+        return model(r, v)
     c = model.config
     return model.network(r.reshape(len(r), 2*c.antennas, c.side, c.side), v).reshape(r.shape)
 

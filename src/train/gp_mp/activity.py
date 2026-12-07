@@ -28,7 +28,7 @@ from train.stmp.auxiliary import atomic_json, atomic_torch, cpu_state, draw_quer
 from train.stmp.common import relative
 from train.scores.cuda_graph_auxiliary import AuxiliaryGraph, activity_forward, query_parts
 from train.scores.runtime import capture_device_rng, restore_device_rng
-from .data import assets, bank_file
+from .data import assets
 from receiver.gp_mp.model import load_checkpoint
 
 DEFAULT = ROOT/'src/configs/training/gp_mp_activity.json'
@@ -101,7 +101,7 @@ def prepare(cfg, out):
     prior = read(prior_path)
     if (prior['train_samples'], prior['validation_samples'], prior['shape'], prior['noise_support']) != (50000, 5000, [16,16,16], [.001,100.]):
         raise ValueError('Original full channel bank and noise support required')
-    moments = bank_file(cfg, original_config['moments_file'])
+    moments = repository_path(cfg['bank_dir']) / 'train_moments.npz'
     if sha256(moments) != prior['moments_sha256']:
         raise ValueError('Prior moments changed')
     out.mkdir(parents=True, exist_ok=True)

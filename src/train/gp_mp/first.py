@@ -66,7 +66,8 @@ def prepare(config, config_path):
     if config['parameterization'] != expected_parameterization:
         raise ValueError('Require the declared reference variance and unchanged DSM objective')
     binding, _, paths, _, _, records = assets(config)
-    assert config['scale'] == binding['scale'] == source['scale']
+    assert config['scale'] == binding['scale']
+    assert config['initialization_reference_scale'] == source['scale']
     assert config['train_samples'] == source['bank']['train_samples'] == 50000
     assert config['validation_samples'] == source['bank']['validation_samples'] == 5000
     initial = repository_path(config['first']['initial_checkpoint'])
@@ -185,7 +186,7 @@ class Trainer:
         rng = np.random.default_rng(settings['seed'])
         shape_rng = np.random.default_rng(cfg['shape_seed'])
         base, blob = load_direct_checkpoint(repository_path(settings['initial_checkpoint']), device)
-        assert blob['order'] == 1 and blob['global_complex_rms'] == cfg['scale']
+        assert blob['order'] == 1 and blob['global_complex_rms'] == cfg['initialization_reference_scale']
         assert list(cfg['noise']['snr_db']) == [blob['config']['snr_db_min'],blob['config']['snr_db_max']]
         model = PreconditionedScore(base, cfg['parameterization']['reference_real_variance']).to(device); del base
         ema = deepcopy(model).eval()

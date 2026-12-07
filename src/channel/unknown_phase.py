@@ -9,12 +9,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from channel.atoms import path_atom
 from channel import config as cfg
 from channel.observation import ReceiverInput
 from channel.phase import phase_operator
+from channel.phase_atoms import sensed_atom as physical_sensed_atom
 
-FRAME_DURATION_S = (cfg.N + cfg.N_CPP) / cfg.BANDWIDTH_HZ
+FRAME_DURATION_S = cfg.FRAME_DURATION_S
 
 
 @dataclass(frozen=True)
@@ -48,33 +48,9 @@ def load_input(path):
 
 
 def sensed_atom(pilot, user, position, derivatives=False):
-    """A path in all frames; position=(folded delay, Doppler/DELTA_F_HZ).
-
-    All paths assigned to a user must share the same frequency in a receiver.
-    Delay derivatives apply strictly within the wrapped-chirp delay branch.
-    A scalar path phase is absorbed into the free complex path gain, as in the
-    existing off-grid model; frame-to-frame phase is retained explicitly.
-    """
+    """An atom across frames, with both derivative orders when requested."""
     p = np.asarray(pilot, dtype=np.complex128)
     if p.ndim != 3 or p.shape[-1] != cfg.N or not 0 <= user < p.shape[1] or not np.isfinite(p).all():
         raise ValueError('Finite pilot[frame,user,input] and valid user required')
-    delay, frequency = position
-    phase_derivative = 2*np.pi*cfg.DELTA_F_HZ*FRAME_DURATION_S*np.arange(len(p))[:, None]
-    phase = np.exp(1j*phase_derivative*frequency)
-
-    def sense(h):
-        return np.einsum('qn,rn->qr', p[:, user], h, optimize=False)
-
-    if not derivatives:
-        return (phase*sense(path_atom(delay, frequency))).reshape(-1)
-    h, first, second = path_atom(delay, frequency, derivatives=True)
-    value = sense(h)
-    hd, hf = (sense(item) for item in first)
-    hdd, hdf, hff = (sense(item) for item in second)
-    d = phase*hd
-    f = phase*(hf + 1j*phase_derivative*value)
-    dd = phase*hdd
-    df = phase*(hdf + 1j*phase_derivative*hd)
-    ff = phase*(hff + 2j*phase_derivative*hf - phase_derivative**2*value)
-    return (phase*value).reshape(-1), np.stack([d.ravel(), f.ravel()]), np.stack([dd.ravel(), df.ravel(), ff.ravel()])
+    return physical_sensed_atom(p, user, position, derivatives, second_derivatives=True)
 

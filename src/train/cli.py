@@ -5,6 +5,7 @@ import sys
 
 MODULES = {
     'gp-mp-first': 'train.gp_mp.first',
+    'gp-mp-second': 'train.gp_mp.second',
     'gp-mp-activity': 'train.gp_mp.activity',
     'stmp': 'train.stmp.cli',
     'gnn': 'train.gnn.cli',

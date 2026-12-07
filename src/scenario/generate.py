@@ -11,15 +11,30 @@ from channel.phase import phase_operator
 from channel.phase import wrap
 from channel import config as cfg
 from channel.observation import array_sha256
+from channel.path_doppler import offsets as path_offsets
+from channel.path_doppler import settings as path_doppler_settings
 from waveform.pilot import PartialDFTPilot
-from scenario.continuous import full_h_and_phase
+from waveform.afdm.continuous import WAVEFORM_ID
+from scenario.continuous import block_observation
 from scenario.geometry_consistent import draw_scene
 from channel.core.config import ArrayConfig
 
-GENERATOR_VERSION = 'known_phase_geometry_v4'
-LEGACY_GENERATOR_VERSION = 'known_phase_geometry_v3'
-CONDITION_GENERATOR_VERSION = 'known_phase_geometry_v5_conditions'
-FIXED_ACTIVITY_GENERATOR_VERSION = 'known_phase_geometry_v6_fixed_activity'
+GENERATOR_VERSION = 'luo_path_doppler_v1'
+UNCONDITIONED_GENERATOR_VERSION = 'luo_path_doppler_unconditioned_v1'
+CONDITION_GENERATOR_VERSION = 'luo_path_doppler_conditions_v1'
+FIXED_ACTIVITY_GENERATOR_VERSION = 'luo_path_doppler_fixed_activity_v1'
+
+
+def standardized_noise(seed, frames, antennas):
+    rng = np.random.default_rng(np.random.SeedSequence([seed, 2096]))
+    shape = (32, antennas, cfg.N)
+    first = (rng.normal(size=shape) + 1j * rng.normal(size=shape)) / np.sqrt(2)
+    if frames <= 32:
+        return first[:frames]
+    rng = np.random.default_rng(np.random.SeedSequence([seed, 2097]))
+    shape = (16, antennas, cfg.N)
+    extra = (rng.normal(size=shape) + 1j * rng.normal(size=shape)) / np.sqrt(2)
+    return np.concatenate((first, extra[:frames - 32]))
 
 
 def _condition_scene(scene, *, grid_mode, rician_k_db):
@@ -55,8 +70,7 @@ def _condition_scene(scene, *, grid_mode, rician_k_db):
             delay = float(np.clip(nearest, 0, limit))
             clipped += int(delay != nearest)
             frequency = float(np.rint(frequency/cfg.DELTA_F_HZ)*cfg.DELTA_F_HZ)
-            # Store the complete quantized delay. Reducing it modulo N here
-            # would discard the CPP phase of the original physical period.
+            # Keep the full delay for the physical support and scene record.
             candidate = replace(candidate, macro_delay_s=delay/cfg.BANDWIDTH_HZ,
                                 normalized_delay=0., doppler_hz=frequency)
         if change_k and path.path_id < 2:
@@ -120,8 +134,9 @@ def _draw_fixed_activity(seed, users, active_users):
 def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
                   frames=16, m_z=4, m_y=4, spread_range_s=(30e-9, 50e-9),
                   path_direction_rms_deg=0., require_active_user=True,
-                  grid_mode='off_grid', rician_k_db=None, fixed_active_users=None):
-    """Preserve exact cross-frame phase and the received-SNR convention.
+                  grid_mode='off_grid', rician_k_db=None, fixed_active_users=None,
+                  doppler_speed_kmh=None, noise_reference_frames=None):
+    """Generate exact path-resolved observations and the reference-frame channel.
 
     Truth is returned separately and is needed only to construct and score a
     simulated experiment. Directions are evaluation metadata and are removed
@@ -129,7 +144,7 @@ def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
     a transmission; False reproduces the historical unconditioned generator.
     The public activity prior is the conditional marginal, not a realized count.
 
-    off_grid and the default K preserve the original generator exactly. on_grid
+    off_grid and the default K preserve the Luo geometry and tap powers. on_grid
     rounds full physical delays to the nearest supported integer sample (never
     modulo N), and Doppler/DELTA_F_HZ to its nearest integer. Changing K only
     splits the fixed total expected power of the co-located TDL-D LOS/Rayleigh
@@ -144,8 +159,10 @@ def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
     if not np.isfinite(scale) or scale <= 0 or not np.isfinite(snr_db):
         raise ValueError('finite SNR and positive global physical scale required')
     if any(isinstance(x, bool) or not isinstance(x, (int, np.integer)) or x < 1
-           for x in (users, frames, m_z, m_y)) or frames > 32:
-        raise ValueError('positive integer dimensions and at most 32 pilot frames required')
+           for x in (users, frames, m_z, m_y)) or frames > 48:
+        raise ValueError('positive integer dimensions and at most 48 pilot frames required')
+    if noise_reference_frames is not None and not 1 <= noise_reference_frames <= frames:
+        raise ValueError('The noise reference prefix must lie within the generated block')
     if not 0 < activity_probability < 1 or not np.isfinite(path_direction_rms_deg) or path_direction_rms_deg < 0:
         raise ValueError('valid activity probability and nonnegative direction spread required')
     if not isinstance(require_active_user, (bool, np.bool_)):
@@ -204,7 +221,6 @@ def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
     if grid_mode != 'off_grid' or rician_k_db is not None:
         scene, condition_metadata = _condition_scene(
             scene, grid_mode=grid_mode, rician_k_db=rician_k_db)
-    h, _ = full_h_and_phase(scene, frames, array=array)
     directions = np.stack([steering_vector_operator(array, p.mu_z, p.mu_y)
                            for p in (scene.paths_of(k)[0] for k in range(users))])
     base_pilot = PartialDFTPilot(users, frames, seed + 10**12,
@@ -212,25 +228,27 @@ def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
     doppler = np.array([scene.paths_of(k)[0].doppler_hz for k in range(users)])
     slopes = wrap(2 * np.pi * doppler * (cfg.N + cfg.N_CPP) / cfg.BANDWIDTH_HZ)
     operator = phase_operator(base_pilot, slopes)
-    clean = np.einsum('qkn,kmrn->qmr', operator, h, optimize=False)
+    speed = 0. if grid_mode == 'on_grid' else doppler_speed_kmh
+    h, clean = block_observation(scene, base_pilot, operator, array=array, doppler_speed_kmh=speed)
     power = float(np.mean(abs(clean)**2))
     if require_active_user and (not np.isfinite(power) or power <= 0):
         raise FloatingPointError('nonempty scene must have positive finite clean received power')
     reference = power if scene.activity.any() else scale**2 * users * activity_probability
+    if noise_reference_frames is not None and scene.activity.any():
+        reference = float(np.mean(abs(clean[:noise_reference_frames])**2))
     if reference <= 0:
         reference = scale**2 * users * .1
     noise = reference * 10**(-float(snr_db) / 10)
-    rng = np.random.default_rng(np.random.SeedSequence([seed, 2096]))
-    shape = (32, array.M, cfg.N)
-    epsilon = ((rng.normal(size=shape) + 1j * rng.normal(size=shape)) / np.sqrt(2))[:frames]
+    epsilon = standardized_noise(seed, frames, array.M)
     inputs = dict(observation=clean + np.sqrt(noise) * epsilon, operator=operator,
                   noise_variance=noise, activity_prior=activity_prior, directions=directions)
     truth = dict(channel=h, activity=scene.activity, phase_slopes=slopes, doppler_hz=doppler)
-    metadata = dict(generator_version=GENERATOR_VERSION if require_active_user else LEGACY_GENERATOR_VERSION,
+    metadata = dict(generator_version=GENERATOR_VERSION if require_active_user else UNCONDITIONED_GENERATOR_VERSION,
+        waveform=WAVEFORM_ID, doppler_convention='positive carrier, minus carrier frequency times delay rate',
         seed=int(seed), snr_db=float(snr_db),
         users=users, frames=frames, m_z=m_z, m_y=m_y,
         spread_range_s=list(spread_range_s), path_direction_rms_deg=path_direction_rms_deg,
-        direction_spread_scope='independent tangent-plane Gaussian NLOS deviations; LOS and common Doppler fixed',
+        direction_spread_scope='independent tangent-plane Gaussian NLOS deviations with Doppler fixed',
         activity_probability=activity_probability, physical_clean_power=power,
         require_active_user=bool(require_active_user), activity_draws=activity_draws,
         activity_sampling='independent Bernoulli vectors conditioned on at least one active user'
@@ -238,8 +256,11 @@ def generate_case(seed, snr_db, scale, *, activity_probability=.1, users=40,
         unconditioned_nonempty_probability=nonempty_probability,
         activity_prior=activity_prior, expected_active_users=users*activity_prior,
         active_users=int(scene.activity.sum()),
-        phase_scope='exact known effective operator, retained by user instruction',
-        array_frame='fixed nadir-normal UPA; y=global Y; z=global X; identical for all candidates',
+        phase_scope='Supplied common satellite slope; path residuals are hidden from the receiver',
+        channel_target='Actual first-frame channel',
+        scenario_id=path_doppler_settings()['id'],
+        path_doppler_offsets_hz=path_offsets(speed).tolist(),
+        array_frame='fixed nadir-normal UPA; y=global Y; z=global X, opposite satellite velocity',
         satellite_position=geometry.satellite.tolist(), satellite_velocity=geometry.velocity.tolist(),
         ground_positions=geometry.ground.tolist(), array_axes=geometry.array_axes.tolist(),
         direction_cosines=geometry.direction_cosines.tolist(), look_vectors=geometry.look.tolist(),

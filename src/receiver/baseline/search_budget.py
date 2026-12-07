@@ -7,6 +7,7 @@ import numpy as np
 from receiver.baseline._base import EstimatedNoiseBaselineReceiver
 from receiver.baseline._validation import inference_signature
 from receiver.baseline.offgrid_sbl import Settings
+from channel.path_observation import PathPhaseInput
 from workspace import ROOT
 from channel.atoms import MAX_FREQUENCY, ORDER
 from channel import config as physical
@@ -14,8 +15,9 @@ from fileio import json_digest, read_json, sha256
 
 
 class Receiver:
-    def __init__(self, configuration):
+    def __init__(self, configuration, *, noise_mode='estimated'):
         self.path = ROOT / configuration
+        self.noise_mode = noise_mode
         self.budget = read_json(self.path)
         cfg = self.budget
         if cfg['schema'] != 'afdm-offgrid-search-budget-v1':
@@ -54,11 +56,15 @@ class Receiver:
             adapter_sha256=sha256(__file__), policy_sha256=cfg['activity_policy_sha256']))
 
     def infer(self, inputs):
-        arrays, record = self.original.infer(inputs)
+        receiver = self.original.base if self.noise_mode == 'known' else self.original
+        arrays, record = receiver.infer(inputs)
         arrays['native_activity_decision'] = arrays['activity_decision'].copy()
+        known_paths = isinstance(inputs, PathPhaseInput)
+        raw = inputs.raw if known_paths else inputs
+        pilot = raw.pilot if known_paths else raw.operator
         snr = self.readout.estimated_snr(
-            float(np.mean(abs(inputs.observation) ** 2)),
-            float(arrays['noise_variance_estimate']))
+            float(np.mean(abs(raw.observation) ** 2)),
+            float(arrays.get('noise_variance_estimate', raw.noise_variance)))
         threshold, node = self.readout.threshold('offgrid_sbl', snr, policy=self.policy)
         arrays['activity_decision'] = self.readout.decide(
             arrays['activity_score'], arrays['channel_energy'], threshold)
@@ -76,8 +82,9 @@ class Receiver:
             new_threshold_calibration=False, backend='cpu',
             doppler_points=self.budget['doppler_points'],
             delay_points=self.budget['delay_points'])
-        expected_coarse = inputs.operator.shape[1] * self.budget['delay_points'] * self.budget['doppler_points']
-        expected_screened = inputs.operator.shape[1] * self.budget['solver_changes']['candidates_per_user']
+        expected_coarse = (pilot.shape[1] * self.budget['delay_points'] * self.budget['doppler_points']
+                           * record['path_dictionary_branches'])
+        expected_screened = pilot.shape[1] * self.budget['solver_changes']['candidates_per_user']
         if record['coarse_columns'] != expected_coarse or record['screened_columns'] != expected_screened:
             raise ValueError('Actual dictionary sizes differ from the frozen budget')
         return arrays, record

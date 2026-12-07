@@ -1,155 +1,160 @@
-"""Run the numbered paper experiments, check models or plot saved results."""
+"""Execute the requested panel and resume only records with matching inputs."""
 
-import argparse
-import sys
-from copy import deepcopy
-from dataclasses import replace
-from pathlib import Path
-from importlib import import_module
+import numpy as np
+from threadpoolctl import threadpool_limits
 
-EXPERIMENTS = {
-    'channel_denoising': '01_channel_denoising_performance',
-    'ablation': '02_convergence_and_component_analysis',
-    'runtime': '03_complexity_and_runtime_comparison',
-    'probe_count': '03_complexity_and_runtime_comparison',
-    'snr_comparison': '04_jadce_performance',
-    'pilot_frames': '04_jadce_performance',
-    'user_count': '04_jadce_performance',
-    'activity_probability': '04_jadce_performance',
-    'cross_channel': '05_comparison_across_channel_profiles',
-}
-JADCE = ('snr_comparison', 'pilot_frames', 'user_count', 'activity_probability')
-COMMANDS = (*EXPERIMENTS, 'plot', 'assets', 'train')
+from channel.observation import array_sha256
+from experiment import channel_denoising, config, protocol, receivers
+from experiment.ablation import Ablation
+from experiment.config import record_path
+from experiment.models import stmp_config
+from experiment.records import Results, write_record
+from fileio import read_json
+from scenario.generate import standardized_noise
 
 
-def experiment_module(name):
-    return import_module(f'.{EXPERIMENTS[name]}', 'experiment')
-
-
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=COMMANDS)
-    parser.add_argument('arguments', nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv)
-    if args.command == 'plot':
-        from plot.paper import main as plot
-
-        return plot(args.arguments)
-    if args.command == 'assets':
-        from experiment.report import assets
-
-        return assets(args.arguments)
-    if args.command == 'train':
-        from train.cli import main as train
-
-        return train(args.arguments)
-    section = experiment_module(args.command)
-    if args.command in ('runtime', 'probe_count'):
-        return section.main(args.arguments, probes=args.command == 'probe_count')
-    if args.command in JADCE:
-        return section.main(args.command, args.arguments)
-    return section.main(args.arguments)
-
-
-def build_for_sweep(timing, method, configuration, parameters, device):
-    model = timing.build(method, device)
-    if method.startswith('GP') or method == 'STMP':
-        key = 'GP' if method.startswith('GP') else 'STMP'
-        controls = deepcopy(configuration['controls'][key])
-        if key == 'GP' and configuration.get('gp_damping_by_load'):
-            controls['damping'] = (
-                0.2
-                if parameters['users'] == 100
-                else 0.3 if parameters['users'] == 80 or parameters['frames'] == 8 else 0.4
-            )
-        if key == 'STMP' and 'stmp_controls_by_users' in configuration:
-            controls = deepcopy(configuration['stmp_controls_by_users'][str(parameters['users'])])
-        base = model.base if method == 'STMP' else model
-        base.controls = replace(base.controls, **controls)
-        base.configuration['ep'] = controls
-    return model
-
-
-def sweep(name, argv=None):
-    from numpy import isfinite, linalg
-    from threadpoolctl import threadpool_limits
-
-    from experiment import protocol
-    from experiment.report import summarize
-    from fileio import read_json, write_json
-    from workspace import CONFIGS
-
-    timing = experiment_module('runtime')
-    settings = read_json(CONFIGS / 'experiments' / f'{name}.json')
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--scenes', type=int, default=settings['scenes'])
-    parser.add_argument('--methods', nargs='+', choices=settings['methods'])
-    parser.add_argument('--device', choices=['cpu', 'cuda'], default='cuda')
-    args = parser.parse_args(argv)
-    if not 1 <= args.scenes <= 1000:
-        parser.error('Select 1..1000 paired scenes')
-    methods = args.methods or settings['methods']
-    out = protocol.prepare(
-        args.output,
-        dict(
-            settings, scenes=args.scenes, methods=methods, environment=protocol.backend(args.device)
-        ),
+def paired_case(scene, parameters):
+    case = protocol.profile_case(scene, parameters)
+    _, raw, _, hashes = case
+    frames = parameters["frames"]
+    assert raw.observation.shape[0] == len(raw.pilot) == frames
+    noise = standardized_noise(protocol.BASE_SEED + scene, frames, 16)
+    clean = raw.observation - np.sqrt(raw.noise_variance) * noise
+    power = float(np.mean(abs(clean) ** 2))
+    np.testing.assert_allclose(
+        raw.noise_variance, power * 10 ** (-parameters["snr_db"] / 10), rtol=1e-12, atol=0
     )
-    summary = dict(
-        experiment=name,
-        methods=methods,
-        scenes=args.scenes,
-        rows=[],
-        metric_scope='Full paired panel; null if any scene fails. Successful-return metrics and failure IDs are separate.',
+    hashes["standard_noise"] = array_sha256(noise)
+    return case, power
+
+
+def denoising(methods, device, results):
+    gp, _ = protocol.configurations()
+    models = {method: channel_denoising.build(method, device) for method in methods}
+    for scene in config.DENOISING_SCENES:
+        seed = config.DENOISING["base_seed"] + scene
+        for index, variance in enumerate(config.DENOISING["variances"]):
+            pending = {m: record_path("denoise", m, index, scene) for m in methods}
+            pending = {m: p for m, p in pending.items() if results.pending(p)}
+            if not pending:
+                continue
+            query, truth, priors, identity = channel_denoising.case(seed, variance, gp["scale"])
+            for method, path in pending.items():
+                mean, extra = channel_denoising.infer(
+                    models[method], method, query, variance, priors
+                )
+                genie = method == "genie_bound"
+                assert np.isfinite(mean).all() and genie == ("analytic_error" in extra)
+                metrics = protocol.denoising_metrics(mean, truth)
+                results.save(
+                    path,
+                    dict(
+                        method=method,
+                        scene=scene,
+                        input=identity,
+                        truth_used=genie,
+                        error_kind=(
+                            "analytic_conditional_mmse" if genie else "realized_squared_error"
+                        ),
+                        energy=float(np.sum(metrics["energy"])),
+                        error=float(np.sum(extra.get("analytic_error", metrics["error"]))),
+                    ),
+                )
+
+
+def pilot_frames(methods, device, results):
+    if "STMP" in methods:
+        from receiver.baseline.stmp.configuration import verify
+
+        model_config = stmp_config(True)
+        assert verify(model_config)["status"] == "PASS"
+        path = config.OUTPUT / "STMP.json"
+        if path.exists():
+            assert read_json(path) == model_config
+        else:
+            write_record(path, model_config)
+    for frames in config.FRAMES:
+        parameters = config.parameters(frames)
+        for method in methods:
+            model = receivers.build(method, device)
+            for scene in config.NMSE_SCENES:
+                path = record_path("pilot", method, frames, scene)
+                if not results.pending(path):
+                    continue
+                (public, raw, truth, hashes), power = paired_case(scene, parameters)
+                arrays, record, seconds = receivers.execute(model, method, public, raw, device)
+                assert all(np.isfinite(v).all() for v in arrays.values())
+                results.save(
+                    path,
+                    dict(
+                        scene=scene,
+                        method=method,
+                        parameters=parameters,
+                        input_hashes=hashes,
+                        clean_power=power,
+                        supplied_noise_variance=raw.noise_variance,
+                        metrics=protocol.score_arrays(arrays, truth),
+                        iterations=record["iterations"],
+                        stopping_reason=record["stopping_reason"],
+                        seconds=seconds,
+                        true_path_phase_supplied=record.get("true_path_phase_supplied", False),
+                    ),
+                )
+            del model
+
+
+def check_convergence(row, trace):
+    previous = read_json(record_path("conv", row["arm"], config.REFERENCE_SNR, row["scene"]))
+    assert previous["input_hashes"] == row["input_hashes"]
+    for current, short in zip(
+        trace[: config.CONVERGENCE_ITERATIONS], previous["trace"], strict=True
+    ):
+        for key in ("iteration", "misses", "false_alarms"):
+            assert current[key] == short[key]
+        np.testing.assert_allclose(current["full_error"], short["full_error"], rtol=1e-7, atol=1e-9)
+    row["short_checked"] = True
+
+
+def ablation(panel, variants, device, results):
+    convergence = panel == "conv"
+    experiment = Ablation(
+        device, config.CONVERGENCE_ITERATIONS if convergence else config.SCAN_ITERATIONS
     )
+    groups = [config.NMSE_SCENES]
+    if not convergence:
+        groups.append(config.AER_SCENES[len(config.NMSE_SCENES) :])
+    for scenes in groups:
+        for snr in [config.REFERENCE_SNR] if convergence else config.SNR_DB:
+            parameters = config.parameters(snr_db=snr)
+            for scene in scenes:
+                pending = [
+                    a for a in variants if results.pending(record_path(panel, a, snr, scene))
+                ]
+                if not pending:
+                    continue
+                case, power = paired_case(scene, parameters)
+                for variant in pending:
+                    row = experiment.run(variant, scene, case, parameters)
+                    row["clean_power"] = power
+                    if not convergence:
+                        trace = row.pop("trace")
+                        row["diagnostics"] = {
+                            key: sum(t[key] for t in trace)
+                            for key in ("unsupported", "floored", "reused", "classifier")
+                        }
+                        if snr == config.REFERENCE_SNR and scene in config.NMSE_SCENES:
+                            check_convergence(row, trace)
+                    results.save(record_path(panel, variant, snr, scene), row)
+
+
+def run(panel, device, methods):
+    results = Results()
     with threadpool_limits(limits=2):
-        for index, parameters in enumerate(settings['conditions']):
-            for method in methods:
-                path = out / f'{method}_{index:02d}.jsonl'
-                records = protocol.rows(path)
-                done = {r['scene'] for r in records}
-                if len(done) != len(records):
-                    raise ValueError('Duplicate scene records')
-                device = args.device if method.startswith('GP') or method == 'STMP' else 'cpu'
-                model = build_for_sweep(timing, method, settings, parameters, device)
-                for scene in range(args.scenes):
-                    if scene in done:
-                        continue
-                    public, raw, truth, hashes = protocol.profile_case(scene, parameters)
-                    row = dict(
-                        scene=scene, method=method, parameters=parameters, input_hashes=hashes
-                    )
-                    try:
-                        arrays, record, seconds = timing.execute(
-                            model,
-                            'offgrid7' if method == 'offgrid_sbl' else method,
-                            public,
-                            raw,
-                            device,
-                        )
-                        if not all(isfinite(v).all() for v in arrays.values()):
-                            raise FloatingPointError('Nonfinite receiver output')
-                        metrics = protocol.score_arrays(arrays, truth)
-                        if not all(isfinite(metrics[k]) for k in ('full_error', 'signal_energy')):
-                            raise FloatingPointError('Nonfinite error or signal energy')
-                        row.update(
-                            status='COMPLETE',
-                            metrics=metrics,
-                            seconds=seconds,
-                            iterations=record['iterations'],
-                            stopping_reason=record['stopping_reason'],
-                        )
-                    except (FloatingPointError, linalg.LinAlgError, OverflowError) as exc:
-                        row.update(status='FAILED', error=repr(exc))
-                    protocol.append(path, row)
-                    records.append(row)
-                    print(
-                        f'{name} {index} {method}: {scene+1}/{args.scenes} {row["status"]}',
-                        flush=True,
-                    )
-                summary['rows'].append(summarize(records, method, parameters, index))
-                write_json(out / 'SUMMARY.json', summary)
-                del model
-    return 0
+        label = "_".join([panel, device, *methods])
+        write_record(config.OUTPUT / "environment" / (label + ".json"), protocol.backend(device))
+        if panel == "denoise":
+            denoising(methods, device, results)
+        elif panel == "pilot":
+            pilot_frames(methods, device, results)
+        else:
+            ablation(panel, methods, device, results)

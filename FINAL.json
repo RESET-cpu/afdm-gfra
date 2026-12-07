@@ -1,13 +1,20 @@
 {
-  "schema": "afdm-white-mainline-20261107-v1",
+  "schema": "luo-white-receiver-binding-v1",
   "entrypoint": "run_experiments.py",
   "known_phase": "GP_MP",
   "estimated_phase": "GP_MP_PE",
   "inference_config": "src/configs/gp_mp.json",
   "phase_config": "src/configs/gp_mp_phase.json",
-  "checkpoint": "models/gp_mp/denoiser.pt",
-  "checkpoint_sha256": "82f7535dbceaaac382bb6e9832462c3d98055f88980883b39a0c80d3936ab446",
-  "evidence_checkpoint": "models/gp_mp/classifier.pt",
-  "evidence_checkpoint_sha256": "2fb9977d68ede2b451dc0ba712a8106f002f889d2e529147aa2eb271a337d854",
-  "algorithm": "src/receiver/gp_mp"
+  "checkpoint": "models/luo/gp_mp/denoiser.pt",
+  "checkpoint_sha256": "d54e9bb613b8160440806b534956ec38743d56e5403ecda44e5c262af4232f19",
+  "evidence_checkpoint": "models/luo/gp_mp/classifier.pt",
+  "evidence_checkpoint_sha256": "de86bffc1e8fd784c84ed55ec2a82b861618bc8fa2d4299f311e503393d53e3f",
+  "second_checkpoint": "models/luo/gp_mp/second.pt",
+  "second_checkpoint_sha256": "f26c50f110f2f5a7664a228bd238e95f0278f9e70538e27bf8fa5cc7acf3d364",
+  "variance_source": "matched_second_order",
+  "selection_record": "models/BINDING.json",
+  "known_phase_linear": "white_noise",
+  "known_phase_output": "path_residual_after_mp",
+  "known_phase_pilot": "mean_of_phase_aligned_pilots",
+  "known_phase_path_power_profile_used": false
 }

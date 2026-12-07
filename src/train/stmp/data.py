@@ -12,6 +12,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 from scenario.geometry_consistent import draw_scene
 from scenario.continuous import user_channel
+from channel.path_doppler import shifted_paths
 from scenario.channel_samples import candidate_indices
 from fileio import sha256
 from fileio import write_json
@@ -65,7 +66,7 @@ def build_split(configuration, split, destination):
         for user in candidate_indices(seed, settings['users'], settings['candidates_per_scene']):
             if total == count:
                 break
-            channel = user_channel(scene.paths_of(int(user)))
+            channel = user_channel(shifted_paths(scene.paths_of(int(user))))
             if not np.isfinite(channel).all():
                 raise FloatingPointError(f'Nonfinite physical H at {seed}/{user}')
             stored = channel.astype(np.complex64)

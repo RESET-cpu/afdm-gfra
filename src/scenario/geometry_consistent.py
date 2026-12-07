@@ -14,7 +14,7 @@ from channel import config as cfg
 from scenario import continuous
 from scenario import scene_generator as geo
 
-VERSION = 'continuous_geometry_v3'
+VERSION = 'luo_positive_carrier_geometry_v1'
 
 
 @dataclass(frozen=True)
@@ -41,21 +41,20 @@ class CandidateGeometry:
 
     @property
     def doppler_hz(self):
-        return -cfg.CARRIER_HZ / geo.C_LIGHT_M_S * (self.look @ self.velocity)
+        return cfg.CARRIER_HZ / geo.C_LIGHT_M_S * (self.look @ self.velocity)
 
 
 def candidate_geometry(seed, n_users=40):
     """Reconstruct the registered candidate positions before activity masking.
 
     One fixed right-handed frame is used for the entire population: the array
-    normal points to nadir, y is global Y, and z is global X (along velocity).
+    normal points to nadir, y is global Y, and z is global X (opposite velocity).
     No user-specific rotation or orientation optimization is performed.
     """
     rng = np.random.default_rng(seed)
     gamma = geo.sample_beam_central_angle(rng)
     azimuth = float(rng.uniform(0., 2 * np.pi))
     satellite = np.array([0., 0., cfg.EARTH_RADIUS_M + cfg.ORBIT_ALTITUDE_M])
-    speed = math.sqrt(geo.MU_EARTH / (cfg.EARTH_RADIUS_M + cfg.ORBIT_ALTITUDE_M))
     center = geo._rotate_about_z(cfg.EARTH_RADIUS_M * np.array(
         [math.sin(gamma), 0., math.cos(gamma)]), azimuth)
     east = geo._rotate_about_z(np.array([0., 1., 0.]), azimuth)
@@ -70,7 +69,7 @@ def candidate_geometry(seed, n_users=40):
         positions.append(cfg.EARTH_RADIUS_M * geo._unit(
             center + radius * math.cos(angle) * east + radius * math.sin(angle) * north))
     axes = np.array([[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
-    return CandidateGeometry(satellite, np.array([speed, 0., 0.]), np.array(positions), axes, reference)
+    return CandidateGeometry(satellite, geo.satellite_velocity(), np.array(positions), axes, reference)
 
 
 def draw_scene(seed, *, n_users=40, activity_probability=.1, spread_range_s=(30e-9, 50e-9)):

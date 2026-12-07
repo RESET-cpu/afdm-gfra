@@ -13,6 +13,7 @@ from receiver.common.iteration import moment_damp
 from receiver.common.iteration import _iteration_changes
 from receiver.common.iteration import _stopping_step
 from receiver.common.iteration import _message_diagnostics
+from receiver.gp_mp.doppler_linear import DopplerLinear
 
 
 def expected_residual_power(query, mean, spatial_covariance):
@@ -26,14 +27,20 @@ def expected_residual_power(query, mean, spatial_covariance):
 
 
 def run_spatial_score(inputs, denoiser, *, scale, initial_variance, config,
-                      observer=None, decision_threshold=.5, adapt=True):
+                      observer=None, decision_threshold=.5, adapt=True,
+                      derivative_variance=0., phase=None, path_model=None):
     cfg = config
     cfg.validate_stopping()
     if cfg.covariance_mode != 'isotropic':
         raise ValueError('This candidate preserves the scalar C-STMP interface')
     y, noise = inputs.observation/scale, inputs.noise_variance/scale**2
     tick = time.monotonic()
-    linear = SpatialLinear(inputs.operator, y.shape[1], noise)
+    def make_linear(operator):
+        if len(operator) > 1 and derivative_variance > 0.:
+            return DopplerLinear(operator, y.shape[1], noise, derivative_variance)
+        return SpatialLinear(operator, y.shape[1], noise)
+
+    linear = make_linear(inputs.operator) if path_model is None else path_model.linear
     setup = time.monotonic()-tick
     eye = np.eye(linear.antennas)
     prior_cov = eye*max(float(initial_variance), 1e-12)
@@ -72,6 +79,20 @@ def run_spatial_score(inputs, denoiser, *, scale, initial_variance, config,
             iteration, change, estimate_change, activity_change, covariance_change,
             denoiser.message_fresh, state.activity, decision_threshold, stable, fresh,
             decision_stable, old_decision)
+        next_linear = None
+        phase_seconds = 0.
+        if phase is not None and iteration < cfg.iterations and phase.ready(
+                iteration, decision_stable, converged, denoiser.last['site_accepted'],
+                cfg.decision_stability_window):
+            tick = time.monotonic()
+            drift = linear.mean_derivative(y, state.mean) if isinstance(linear, DopplerLinear) else None
+            if phase.update(iteration, y, state, drift):
+                next_linear = make_linear(phase.operator())
+                converged = False
+            phase_seconds = time.monotonic() - tick
+        if (path_model is not None and not path_model.checked and iteration < cfg.iterations
+                and denoiser.last['site_accepted'] and decision_stable >= cfg.decision_stability_window):
+            path_model.save_estimates(state, decision_threshold)
         row = dict(iteration=iteration, convergence_change=change, converged=converged,
             estimate_change=estimate_change, activity_change=activity_change,
             input_covariance_change=covariance_change, stable_iterations=stable,
@@ -80,17 +101,29 @@ def run_spatial_score(inputs, denoiser, *, scale, initial_variance, config,
             query_variance_ratio=ratio, next_query_variance_ratio=next_ratio,
             em_variance_target=target, em_residual_power=residual,
             em_posterior_uncertainty=uncertainty, em_relative_residual=em_residual,
+            phase_operator_changed=phase is not None and next_linear is not None,
+            phase_update_seconds=phase_seconds,
             **_message_diagnostics(linear, y, state.mean, v, posterior, fraction, used, noise),
             **denoiser.last)
         trace.append(row)
         if observer is not None:
             observer(row, state, r, v, prior, prior_cov, out, out_v, posterior)
+        if phase is not None and next_linear is not None:
+            rotation = phase.channel_rotation[:, None, None, None]
+            out = out * rotation
+            denoiser.site_mean = denoiser.site_mean * rotation
         old_r, old_raw_v, old_v = r, raw_v, v
         old_out, old_out_v = out, out_v
         old_mean, old_p = state.mean.copy(), state.activity.copy()
         prior, prior_cov, ratio = out, out_v, next_ratio
+        if next_linear is not None:
+            linear = next_linear
+            old_r = old_raw_v = old_v = old_mean = old_p = old_decision = None
+            stable = fresh = decision_stable = 0
+            denoiser.previous_activity = None
         if converged:
             reason = 'CONVERGED'
             break
-    return SpatialResult(state.mean*scale, state.conditional_mean*scale, state.activity,
+    result = SpatialResult(state.mean*scale, state.conditional_mean*scale, state.activity,
         state.spatial_covariance*scale**2, tuple(trace), reason, setup, time.monotonic()-started)
+    return result if path_model is None else path_model.first_frame(result)

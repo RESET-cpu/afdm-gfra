@@ -19,7 +19,9 @@ def verify(configuration):
         raise ValueError("Wrong binding")
 
     hashes = {}
-    for key in ("first_checkpoint", "evidence_checkpoint", "prior_definition"):
+    if config["variance_estimator"] != {"kind": "matched_second_order"}:
+        raise ValueError("This runtime uses the matched second-order network")
+    for key in ("first_checkpoint", "second_checkpoint", "evidence_checkpoint", "prior_definition"):
         hashes[key] = sha256(ROOT / config[key])
         if hashes[key] != config[key + "_sha256"]:
             raise ValueError("Changed binding asset: " + key)

@@ -20,7 +20,8 @@ from receiver.common.records import SpatialResult
 
 
 def run_spatial_score(
-    inputs, denoiser, *, scale, initial_variance, config=None, observer=None, decision_threshold=0.5
+    inputs, denoiser, *, scale, initial_variance, config=None, observer=None, decision_threshold=0.5,
+    path_model=None,
 ):
     """Run the shared-covariance message updates in normalized coordinates.
 
@@ -43,7 +44,7 @@ def run_spatial_score(
     y = inputs.observation / scale
     noise = inputs.noise_variance / scale**2
     tick = time.monotonic()
-    linear = SpatialLinear(inputs.operator, y.shape[1], noise)
+    linear = SpatialLinear(inputs.operator, y.shape[1], noise) if path_model is None else path_model.linear
     setup = time.monotonic() - tick
     initial = float(initial_variance)
     prior_cov = np.eye(linear.antennas) * max(initial, 1e-12)
@@ -99,6 +100,12 @@ def run_spatial_score(
             decision_stable,
             old_decision,
         )
+        path_covariance_updated = False
+        if (path_model is not None and not path_model.checked and iteration < cfg.iterations
+                and denoiser.last['site_accepted'] and decision_stable >= cfg.decision_stability_window):
+            path_covariance_updated = path_model.refine(state, decision_threshold)
+            if path_covariance_updated:
+                converged = False
         row = dict(
             iteration=iteration,
             convergence_change=change,
@@ -109,6 +116,7 @@ def run_spatial_score(
             stable_iterations=stable,
             fresh_iterations=fresh,
             linear_seconds=linear_seconds,
+            path_covariance_updated=path_covariance_updated,
             **_message_diagnostics(linear, y, state.mean, v, posterior, fraction, used, noise),
             **denoiser.last,
         )
@@ -121,11 +129,16 @@ def run_spatial_score(
         old_r, old_v, old_out, old_out_v = r, v, out, out_v
         old_mean, old_p = state.mean.copy(), state.activity.copy()
         prior, prior_cov = out, out_v
+        if path_covariance_updated:
+            linear = path_model.linear
+            old_r = old_v = old_mean = old_p = old_decision = None
+            stable = fresh = decision_stable = 0
+            denoiser.previous_activity = None
         if converged:
             reason = "CONVERGED"
             break
 
-    return SpatialResult(
+    result = SpatialResult(
         state.mean * scale,
         state.conditional_mean * scale,
         state.activity,
@@ -135,6 +148,7 @@ def run_spatial_score(
         setup,
         time.monotonic() - started,
     )
+    return result if path_model is None else path_model.first_frame(result)
 
 
 

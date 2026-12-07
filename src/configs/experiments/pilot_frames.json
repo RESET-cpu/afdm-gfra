@@ -1,90 +1,31 @@
 {
-  "experiment": "pilot_frames",
-  "scenes": 1000,
+  "parameters": {
+    "users": 40,
+    "frames": 12,
+    "activity_probability": 0.1,
+    "snr_db": 0,
+    "channel_model": "D",
+    "pilot": "dft",
+    "noise_mode": "known"
+  },
+  "frames": [
+    12,
+    1,
+    6,
+    18,
+    24,
+    30
+  ],
+  "first_scene": 500,
+  "scenes": 100,
   "methods": [
     "GP_MP",
     "GP_MP_PE",
-    "offgrid13",
-    "offgrid25",
     "STMP",
-    "offgrid_sbl",
     "gnn",
-    "gamp",
-    "somp"
-  ],
-  "conditions": [
-    {
-      "users": 40,
-      "frames": 8,
-      "activity_probability": 0.1,
-      "snr_db": 0,
-      "channel_model": "D",
-      "pilot": "dft"
-    },
-    {
-      "users": 40,
-      "frames": 12,
-      "activity_probability": 0.1,
-      "snr_db": 0,
-      "channel_model": "D",
-      "pilot": "dft"
-    },
-    {
-      "users": 40,
-      "frames": 16,
-      "activity_probability": 0.1,
-      "snr_db": 0,
-      "channel_model": "D",
-      "pilot": "dft"
-    },
-    {
-      "users": 40,
-      "frames": 20,
-      "activity_probability": 0.1,
-      "snr_db": 0,
-      "channel_model": "D",
-      "pilot": "dft"
-    },
-    {
-      "users": 40,
-      "frames": 24,
-      "activity_probability": 0.1,
-      "snr_db": 0,
-      "channel_model": "D",
-      "pilot": "dft"
-    }
-  ],
-  "controls": {
-    "GP": {
-      "iterations": 600,
-      "damping": 0.4,
-      "min_iterations": 60,
-      "convergence_tolerance": 0.0005,
-      "convergence_patience": 5,
-      "variance_fraction_floor": 1e-06,
-      "variance_fraction_ceiling": 0.999999,
-      "covariance_mode": "isotropic",
-      "activity_convergence_tolerance": 0.001,
-      "raw_site_residual_tolerance": 0.1,
-      "activity_weight_residual_tolerance": 0.001,
-      "decision_stability_window": 10,
-      "activity_stopping_reference": "smoothed"
-    },
-    "STMP": {
-      "iterations": 600,
-      "damping": 0.2,
-      "min_iterations": 60,
-      "convergence_tolerance": 0.0005,
-      "convergence_patience": 5,
-      "variance_fraction_floor": 1e-06,
-      "variance_fraction_ceiling": 0.999999,
-      "covariance_mode": "isotropic",
-      "activity_convergence_tolerance": 0.001,
-      "raw_site_residual_tolerance": 0.1,
-      "activity_weight_residual_tolerance": 0.001,
-      "decision_stability_window": 10,
-      "activity_stopping_reference": "smoothed"
-    }
-  },
-  "gp_damping_by_load": true
+    "offgrid_fixed",
+    "offgrid_sbl",
+    "offgrid13",
+    "offgrid25"
+  ]
 }

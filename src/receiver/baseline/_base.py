@@ -17,6 +17,7 @@ import numpy as np
 from workspace import ROOT
 from workspace import CONFIGS
 from channel.observation import ReceiverInput
+from channel.path_observation import KNOWN_PHASE_SCOPE, PathPhaseInput
 from receiver.frontend.noise_estimation import estimate_spatial_noise
 from receiver.frontend.noise_estimation import load_unknown_noise_input
 from fileio import sha256
@@ -52,6 +53,9 @@ class ConditionalReceiver:
         self.native = kernel.create_native(self) if hasattr(kernel, 'create_native') else None
 
     def infer(self, inputs, *, observer=None):
+        known_paths = isinstance(inputs, PathPhaseInput)
+        if known_paths:
+            inputs = inputs.project()
         if not isinstance(inputs, ReceiverInput):
             raise TypeError('Public four-field ReceiverInput required')
         started = time.perf_counter()
@@ -72,7 +76,8 @@ class ConditionalReceiver:
             inference_sha256=self.signature, source_sha256=inference_sources(method),
             dictionary=cfg['dictionary'], coefficient_coordinates='physical',
             truth_loaded=False, truth_used_in_inference=False, activity_count_or_truth_used=False,
-            true_snr_or_activity_count_used=False)
+            true_snr_or_activity_count_used=False, true_path_phase_supplied=known_paths,
+            supplied_phase_scope=KNOWN_PHASE_SCOPE if known_paths else 'Conditional pilot operator')
         return arrays, native
 
 
@@ -103,11 +108,18 @@ class EstimatedNoiseBaselineReceiver:
             base=self.base.signature, sources=self.sources), sort_keys=True).encode()).hexdigest()
 
     def infer(self, inputs, *, observer=None):
-        if not isinstance(inputs, ReceiverInput):
+        if not isinstance(inputs, (ReceiverInput, PathPhaseInput)):
             raise TypeError('ReceiverInput with a conditional pilot operator required')
         started = time.perf_counter()
-        spatial, spatial_record = estimate_spatial_noise(inputs.observation)
-        estimated = replace(inputs, noise_variance=spatial)
+        known_paths = isinstance(inputs, PathPhaseInput)
+        raw = inputs.raw if known_paths else inputs
+        spatial, spatial_record = estimate_spatial_noise(raw.observation)
+        if known_paths:
+            estimated = inputs.with_noise(spatial)
+            if self.method != 'offgrid_sbl':
+                estimated = estimated.project()
+        else:
+            estimated = replace(inputs, noise_variance=spatial)
         if hasattr(self.kernel, 'infer_estimated'):
             if observer is not None:
                 raise ValueError('This baseline records its native trace without an observer')
@@ -123,6 +135,8 @@ class EstimatedNoiseBaselineReceiver:
             noise_variance_estimate=noise, noise_estimation_source=self.noise_config['sources'][self.method],
             spatial_noise_estimation=spatial_record, supplied_noise_variance_used=False,
             noise_truth_used=False, truth_used_in_inference=False, truth_loaded=False,
+            true_path_phase_supplied=known_paths,
+            supplied_phase_scope=KNOWN_PHASE_SCOPE if known_paths else 'Conditional pilot operator',
             true_snr_or_activity_count_used=False, activity_count_or_truth_used=False,
             input_fields=['observation', 'operator', 'activity_prior'],
             configuration=self.configuration, inference_sha256=self.signature,

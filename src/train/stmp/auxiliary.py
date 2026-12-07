@@ -19,7 +19,7 @@ from scipy.special import logit
 import torch
 from torch.nn import functional as functional
 
-from networks.score import load_direct_checkpoint
+from train.gp_mp.matched_second import load_auxiliary_checkpoint as load_direct_checkpoint
 from receiver.common.activity import Config
 from receiver.common.activity import EvidenceNetwork
 from receiver.common.activity import SCHEMA
@@ -86,6 +86,9 @@ def complete_mean(first, observation, variance, device):
 
     No input clipping, power rescaling, projection, or extra score query.
     """
+    if getattr(first, 'matched_conditional_mean', False):
+        from train.gp_mp.matched_second import exact_mean_and_score
+        return exact_mean_and_score(first, observation, variance, device)
     with torch.inference_mode():
         r = torch.as_tensor(observation, dtype=torch.float32, device=device)
         v = torch.as_tensor(variance, dtype=torch.float32, device=device)

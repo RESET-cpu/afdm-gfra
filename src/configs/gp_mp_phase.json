@@ -1,10 +1,12 @@
 {
   "receiver_configuration": "src/configs/gp_mp.json",
-  "receiver_configuration_sha256": "e7566379e10532cc11da8b84f5cedd873abeacbb6ea6573218054bc7e56a612d",
+  "receiver_configuration_sha256": "899774e799b6b67028e0b4b7f6867a5fb5c64342f6b6091e4aef40cce7ace29b",
   "phase_configuration": "src/configs/phase.json",
   "phase_configuration_sha256": "9ca99eac808db80e44444b1ba6d5721fdf683f11aae0252e38127aa7abeff7a6",
-  "schema": "c-stmp-marginal-phase-frontend-20261104-v1",
+  "schema": "luo-path-doppler-phase-v1",
   "initializer_source": "src/receiver/gp_mp/initialization.py",
-  "initializer_source_sha256": "95873f1cff1e74a8ab2fa07a3e9b74e16bb53982ccbc90366e31e2ab2bae2126",
-  "phase_policy": "Estimate once with frozen marginal initialization; hold fixed throughout conditional receiver"
+  "initializer_source_sha256": "59766920352cf27c028d88f90a92c36aaa0c7fdc18bedf0973c4e2cfaf195d86",
+  "phase_policy": "Coarse initialization and posterior updates of the wrapped common phase slope",
+  "max_phase_sweeps": 2,
+  "orbital_phase_policy": "Fit common Doppler and its orbital rate before GP-MP"
 }

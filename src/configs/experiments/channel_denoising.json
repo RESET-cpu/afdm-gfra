@@ -1,16 +1,14 @@
 {
   "experiment": "channel_denoising",
-  "scenes": 500,
+  "scenes": 100,
   "base_seed": 202610180500001,
   "methods": [
     "pretrained_white_first",
     "pretrained_first",
-    "offgrid_sbl",
-    "gnn",
-    "gamp",
     "somp",
+    "elementwise_mmse",
+    "offgrid_sbl",
     "noisy",
-    "gaussian",
     "genie_bound"
   ],
   "variances": [
@@ -23,5 +21,8 @@
   ],
   "candidates": 4,
   "users": 40,
-  "noise": "known direct-AWGN variance; no phase or activity frontend"
+  "noise": "known direct-AWGN variance; no phase or activity frontend",
+  "gamp_max_iterations": 300,
+  "bootstrap_seed": 20261207,
+  "bootstrap_samples": 10000
 }

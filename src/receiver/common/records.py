@@ -18,9 +18,9 @@ class SpatialMoments:
 
 @dataclass(frozen=True)
 class SpatialConfig:
-    iterations: int = 600
+    iterations: int = 300
     damping: float = 0.2
-    min_iterations: int = 60
+    min_iterations: int = 1
     convergence_tolerance: float = 1e-4
     convergence_patience: int = 10
     variance_fraction_floor: float = 1e-6

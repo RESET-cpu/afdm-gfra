@@ -15,6 +15,7 @@ import torch
 from workspace import ROOT
 from channel.observation import ReceiverInput
 from channel.observation import load_input
+from channel.path_observation import KNOWN_PHASE_SCOPE, PathPhaseInput
 from fileio import sha256
 from fileio import write_json
 from receiver.baseline.stmp.iterations import run_spatial_score
@@ -24,6 +25,7 @@ from receiver.common.activity import FrozenEvidence
 from receiver.baseline.stmp.configuration import METHOD
 from receiver.baseline.stmp.configuration import load_verified_checkpoints
 from receiver.common.denoiser import Denoiser
+from receiver.common.path_linear import KnownPathModel
 
 
 class Receiver:
@@ -66,13 +68,19 @@ class Receiver:
         )
 
     def infer(self, inputs, *, observer=None):
+        c = self.configuration
+        known_paths = isinstance(inputs, PathPhaseInput)
+        path_model = None
+        if known_paths:
+            if self.controls.covariance_mode == "isotropic" and KnownPathModel.has_contrasts(inputs):
+                path_model = KnownPathModel(inputs, c["scale"])
+            inputs = inputs.project() if path_model is None else path_model.conditioned
         if (
             not isinstance(inputs, ReceiverInput)
             or inputs.observation.shape[1:] != (16, 16)
             or inputs.operator.shape[-1] != 16
         ):
             raise ValueError("16-antenna/16x16 four-field input required")
-        c = self.configuration
         floor = c["conditional_variance_floor_checkpoint_normalized"] / self.model.scale_ratio**2
         self.denoiser = self.denoiser_type(
             self.model,
@@ -102,6 +110,7 @@ class Receiver:
             config=self.controls,
             observer=observe,
             decision_threshold=c["decision_threshold"],
+            path_model=path_model,
         )
         if self.device == "mps":
             torch.mps.synchronize()
@@ -122,6 +131,10 @@ class Receiver:
                          activity_evidence=record['activity_evidence'])
         record.update(
             status="COMPLETE",
+            true_path_phase_supplied=known_paths,
+            supplied_phase_scope=KNOWN_PHASE_SCOPE if known_paths else "Conditional pilot operator",
+            path_covariance_updated=bool(path_model is not None and path_model.updated),
+            output_channel_reference="first_frame" if known_paths else None,
             configuration=effective,
             scale=c["scale"],
             iterations=len(self.last_trace),

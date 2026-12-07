@@ -1,0 +1,128 @@
+{
+  "schema": "proposed-three-stage-training-v1",
+  "generator": "known_phase_geometry_v3_luo_path_doppler_3kmh",
+  "scale": 0.2648332996308138,
+  "normalization": "fixed_population_coordinate_scale",
+  "shape": [
+    16,
+    16,
+    16
+  ],
+  "noise_support": [
+    0.001,
+    100.0
+  ],
+  "bank": {
+    "users": 40,
+    "candidates_per_scene": 4,
+    "train_samples": 50000,
+    "validation_samples": 5000,
+    "train_seed_base": 2026100601000000,
+    "validation_seed_base": 2026100602000000,
+    "spread_range_s": [
+      3e-08,
+      5e-08
+    ],
+    "selection": "Uniform candidate indices before activity masking; no direction, energy or receiver-output selection",
+    "minimum_free_bytes": 2147483648
+  },
+  "prior_definition": "models/luo/gp_mp/prior.json",
+  "prior_definition_sha256": "92cb4bc858562df155fa90866e9c3a95069d6fcc5157c14489a3fdceb2e37ffe",
+  "data_files": {
+    "train": "data/train_channel.npy",
+    "validation": "data/validation_channel.npy"
+  },
+  "moments_file": "data/train_moments.npz",
+  "first": {
+    "initial_checkpoint": "models/initialization/stmp/first.pt",
+    "initial_checkpoint_sha256": "1ff7105ad62ba3bb0d509501fe7fbd317a7361286649c74ade53404e9230fd63",
+    "objective": "direct_cai_dsm",
+    "seed": 202610180720001,
+    "validation_seed": 202610180720002,
+    "batch_size": 64,
+    "microbatch_size": 16,
+    "learning_rate": 0.0001,
+    "minimum_learning_rate": 1e-06,
+    "ema_decay": 0.999,
+    "gradient_clip": 1.0,
+    "checkpoint_seconds": 120,
+    "maximum_epochs": 200,
+    "minimum_epochs": 200,
+    "validation_patience": 201,
+    "meaningful_relative_improvement": 0.001,
+    "selection": "Minimum fixed-noise validation objective, including initial baseline",
+    "stopping": "Exactly 200 complete data epochs; no validation early stop"
+  },
+  "first_checkpoint": "models/luo/stmp/first/first_best.pt",
+  "first_training_record": "models/luo/stmp/first/complete.json",
+  "first_training_specification": "models/luo/stmp/first/specification.json",
+  "second": {
+    "initial_checkpoint": "models/initialization/stmp/second.pt",
+    "initial_checkpoint_sha256": "15a97dddf8b3c85f9a1cb6b32ed321046092f8da59ac5240785885f8d5c646e4",
+    "objective": "direct_cai_global_trace",
+    "seed": 202610180720003,
+    "validation_seed": 202610180720004,
+    "batch_size": 64,
+    "microbatch_size": 16,
+    "learning_rate": 0.0001,
+    "minimum_learning_rate": 1e-06,
+    "ema_decay": 0.999,
+    "gradient_clip": 1.0,
+    "checkpoint_seconds": 120,
+    "maximum_epochs": 100,
+    "minimum_epochs": 100,
+    "validation_patience": 101,
+    "meaningful_relative_improvement": 0.001,
+    "selection": "Minimum fixed-noise validation objective, including initial baseline",
+    "stopping": "Exactly 100 complete data epochs; no validation early stop"
+  },
+  "second_checkpoint": "models/luo/stmp/second/second_best.pt",
+  "second_training_record": "models/luo/stmp/second/complete.json",
+  "second_training_specification": "models/luo/stmp/second/specification.json",
+  "activity": {
+    "initial_checkpoint": "models/initialization/stmp/activity.pt",
+    "initial_checkpoint_sha256": "e39c2e4c9a1fb6e02af3c404237d18544f9e1a02efd80314e77cfca9267f4357",
+    "objective": "balanced_binary_cross_entropy; frozen_final_first_full_mean",
+    "training_class_prior": 0.5,
+    "seed": 202610180720005,
+    "validation_seed": 202610180720006,
+    "batch_size": 32,
+    "microbatch_size": 16,
+    "learning_rate": 0.0003,
+    "minimum_learning_rate": 1e-06,
+    "ema_decay": 0.999,
+    "gradient_clip": 1.0,
+    "checkpoint_seconds": 120,
+    "maximum_epochs": 100,
+    "minimum_epochs": 100,
+    "validation_patience": 101,
+    "meaningful_relative_improvement": 0.001,
+    "selection": "Minimum fixed-noise validation objective, including initial baseline",
+    "stopping": "Exactly 100 complete data epochs; no validation early stop"
+  },
+  "receiver_template": "src/configs/stmp.json",
+  "runtime": {
+    "device": "cuda",
+    "threads": 1
+  },
+  "cuda_execution": {
+    "first": {
+      "batch_size": 64,
+      "foreach_ema": true,
+      "cuda_graph": true
+    },
+    "second": {
+      "cuda_graph": true,
+      "foreach_ema": true,
+      "original_microbatches": true,
+      "optimizer_batch_unchanged": true
+    },
+    "activity": {
+      "cuda_graph": true,
+      "foreach_ema": true,
+      "original_microbatches": true,
+      "optimizer_batch_unchanged": true
+    }
+  },
+  "initialization_reference_scale": 0.2647966452702405
+}

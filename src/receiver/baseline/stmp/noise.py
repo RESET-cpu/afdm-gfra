@@ -11,6 +11,7 @@ import numpy as np
 from receiver.frontend.noise_estimation import estimate_spatial_noise
 from receiver.baseline.stmp.receiver import Receiver
 from channel.observation import ReceiverInput
+from channel.path_observation import PathPhaseInput
 
 
 class EstimatedNoiseSTMPReceiver:
@@ -20,11 +21,13 @@ class EstimatedNoiseSTMPReceiver:
         self.device = self.base.device
 
     def infer(self, inputs, *, observer=None):
-        if not isinstance(inputs, ReceiverInput):
+        if not isinstance(inputs, (ReceiverInput, PathPhaseInput)):
             raise TypeError('Conditional ReceiverInput required')
         started = time.perf_counter()
-        variance, noise_record = estimate_spatial_noise(inputs.observation)
-        estimated = replace(inputs, noise_variance=variance)
+        known_paths = isinstance(inputs, PathPhaseInput)
+        raw = inputs.raw if known_paths else inputs
+        variance, noise_record = estimate_spatial_noise(raw.observation)
+        estimated = inputs.with_noise(variance) if known_paths else replace(inputs, noise_variance=variance)
         noise_seconds = time.perf_counter()-started
         arrays, record = self.base.infer(estimated, observer=observer)
         arrays = dict(arrays, noise_variance_estimate=np.asarray(variance))

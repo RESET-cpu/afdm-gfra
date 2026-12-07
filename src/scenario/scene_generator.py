@@ -24,6 +24,7 @@ from channel.config import AZIMUTH_MIN_RAD
 from channel.config import BEAM_RADIUS_M
 from channel.config import CARRIER_HZ
 from channel.config import EARTH_RADIUS_M
+from channel.config import EARTH_MU_M3_S2
 from channel.config import K
 from channel.config import LARGE_SCALE_COMPENSATED
 from channel.config import MIN_ELEVATION_RAD
@@ -47,8 +48,19 @@ from scenario.geometry import integer_delay_samples
 if not LARGE_SCALE_COMPENSATED:
     raise ConfigError("Path gains are small-scale only.")
 
-MU_EARTH = 3.986004418e14
+MU_EARTH = EARTH_MU_M3_S2
 N_TDL_PATHS = len(NTN_TDL_D_NORMALIZED_DELAYS)
+
+
+def satellite_velocity():
+    """Circular-orbit velocity at the block origin, opposite the UPA z axis."""
+    speed = math.sqrt(MU_EARTH / (EARTH_RADIUS_M + ORBIT_ALTITUDE_M))
+    return np.array([-speed, 0., 0.], dtype=DTYPE_R)
+
+
+def doppler_from_slant(slant, velocity):
+    """Baseband frequency shift for a positive-frequency carrier."""
+    return -CARRIER_HZ / C_LIGHT_M_S * float(np.dot(velocity, _unit(slant)))
 
 
 def _elevation_central_angle(elevation_rad: float) -> float:
@@ -197,12 +209,11 @@ def generate_scene(
     samples one 128 km disk contained in that region: azimuth ψ ~ Unif[0, 2π)
     and Earth-central angle of the beam center area-uniform in [0, γ_max],
     where γ_max is the rim placement (far edge = 30°). Users are area-uniform
-    in the disk. Satellite velocity stays +x. Set-2 is an outer bound.
+    in the disk. At the block origin the satellite moves along -x. Set-2 is an outer bound.
     """
     gamma = sample_beam_central_angle(rng)
     r_sat = np.array([0.0, 0.0, EARTH_RADIUS_M + ORBIT_ALTITUDE_M], dtype=DTYPE_R)
-    speed = math.sqrt(MU_EARTH / (EARTH_RADIUS_M + ORBIT_ALTITUDE_M))
-    v_sat = np.array([speed, 0.0, 0.0], dtype=DTYPE_R)
+    v_sat = satellite_velocity()
     beam_azimuth = float(rng.uniform(0.0, 2.0 * np.pi))
     center = _rotate_about_z(
         EARTH_RADIUS_M * np.array([math.sin(gamma), 0.0, math.cos(gamma)], dtype=DTYPE_R),
@@ -234,7 +245,7 @@ def generate_scene(
         slant = r_sat - ground
         tau, doppler = _require_support(
             float(np.linalg.norm(slant) / C_LIGHT_M_S - tau_c),
-            float(CARRIER_HZ / C_LIGHT_M_S * float(np.dot(v_sat, _unit(slant)))),
+            doppler_from_slant(slant, v_sat),
         )
         zenith = float(rng.uniform(ZENITH_MIN_RAD, ZENITH_MAX_RAD))
         azimuth = float(rng.uniform(AZIMUTH_MIN_RAD, AZIMUTH_MAX_RAD))

@@ -1,1 +1,1 @@
-"""Numbered experiments in manuscript order."""
+"""Luo pilot, denoising, convergence and SNR experiments."""

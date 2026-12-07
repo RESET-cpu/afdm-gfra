@@ -1,6 +1,7 @@
 """Prior channel samples and explicitly truth-conditioned benchmark priors."""
 from dataclasses import replace
 import numpy as np
+from channel.path_doppler import shifted_paths
 from scenario.geometry_consistent import draw_scene
 from scenario.continuous import user_channel
 from channel import config as physical_config
@@ -13,10 +14,11 @@ def clean_channels(seed, users, candidates, *, genie_scale=None):
     """Uniform candidate selection before activity masking, as in training."""
     scene, _ = draw_scene(seed, n_users=users)
     selected = candidate_indices(seed, users, candidates)
-    channels = np.stack([user_channel(scene.paths_of(int(u))) for u in selected])
+    paths = [shifted_paths(scene.paths_of(int(u))) for u in selected]
+    channels = np.stack([user_channel(sample) for sample in paths])
     if genie_scale is None:
         return channels, selected
-    return channels, selected, [genie_prior(scene.paths_of(int(u)), genie_scale) for u in selected]
+    return channels, selected, [genie_prior(sample, genie_scale) for sample in paths]
 
 def genie_prior(paths, scale):
     """True path geometry/powers and LOS gain; diffuse gains remain unknown.

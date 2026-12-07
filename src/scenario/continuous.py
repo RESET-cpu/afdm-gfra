@@ -51,8 +51,7 @@ def draw_scene(seed, *, n_users=40, activity_probability=.1, spread_range_s=(30e
     rng = np.random.default_rng(seed)
     gamma = geo.sample_beam_central_angle(rng)
     sat = np.array([0., 0., cfg.EARTH_RADIUS_M + cfg.ORBIT_ALTITUDE_M])
-    speed = math.sqrt(geo.MU_EARTH / (cfg.EARTH_RADIUS_M + cfg.ORBIT_ALTITUDE_M))
-    velocity = np.array([speed, 0., 0.])
+    velocity = geo.satellite_velocity()
     beam_azimuth = float(rng.uniform(0., 2. * np.pi))
     center = geo._rotate_about_z(cfg.EARTH_RADIUS_M * np.array(
         [math.sin(gamma), 0., math.cos(gamma)]), beam_azimuth)
@@ -75,7 +74,7 @@ def draw_scene(seed, *, n_users=40, activity_probability=.1, spread_range_s=(30e
         slant = sat - ground
         tau, nu = geo._require_support(
             float(np.linalg.norm(slant) / geo.C_LIGHT_M_S - tau_c),
-            float(cfg.CARRIER_HZ / geo.C_LIGHT_M_S * np.dot(velocity, geo._unit(slant))))
+            geo.doppler_from_slant(slant, velocity))
         zenith = float(rng.uniform(cfg.ZENITH_MIN_RAD, cfg.ZENITH_MAX_RAD))
         azimuth = float(rng.uniform(cfg.AZIMUTH_MIN_RAD, cfg.AZIMUTH_MAX_RAD))
         mu_z, mu_y = directional_cosines(zenith, azimuth)
@@ -142,3 +141,24 @@ def full_h_and_phase(scene, frames=32, **channel_options):
         phase[user] = np.exp(2j * np.pi * paths[0].doppler_hz * np.arange(frames)
                             * (cfg.N + cfg.N_CPP) / cfg.BANDWIDTH_HZ)
     return h, phase
+
+
+def block_observation(scene, pilot, operator, *, array=None, doppler_speed_kmh=None):
+    """Return the first-frame channel and exact noiseless pilot observations."""
+    from channel.path_doppler import offsets, shifted_paths
+
+    frames, users, n = pilot.shape
+    if not np.any(offsets(doppler_speed_kmh)):
+        h0, _ = full_h_and_phase(scene, frames, array=array)
+        return h0, np.einsum('qkn,kmrn->qmr', operator, h0, optimize=False)
+    array = cfg.upa4x4() if array is None else array
+    h0 = np.zeros((users, array.M, n, n), complex)
+    clean = np.zeros((frames, array.M, n), complex)
+    times = cfg.FRAME_DURATION_S * np.arange(frames)
+    for user in np.flatnonzero(scene.activity):
+        paths = shifted_paths(scene.paths_of(user), doppler_speed_kmh)
+        atoms = np.stack([user_channel((path,), array=array) for path in paths])
+        phase = np.exp(2j * np.pi * times[:, None] * np.array([p.doppler_hz for p in paths]))
+        h0[user] = atoms.sum(axis=0)
+        clean += np.einsum('qn,lmrn,ql->qmr', pilot[:, user], atoms, phase, optimize=True)
+    return h0, clean

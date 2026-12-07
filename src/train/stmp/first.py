@@ -40,8 +40,9 @@ class SharedFirstTrainer(ScoreTrainer):
         torch.manual_seed(settings['seed'])
         rng = np.random.default_rng(settings['seed'])
         model, blob = load_direct_checkpoint(initial, self.device)
-        if blob['order'] != 1 or blob['global_complex_rms'] != configuration['scale']:
-            raise ValueError('First score and shared training coordinates differ')
+        initial_scale = configuration['initialization_reference_scale']
+        if blob['order'] != 1 or blob['global_complex_rms'] != initial_scale:
+            raise ValueError('First initial checkpoint metadata differs')
         # Reuse the original DSM and complete fixed-noise validation machinery.
         recipe = dict(scores=dict(global_complex_rms=configuration['scale'], normalization='population_rms'),
                       training=dict(architecture=blob['config'], validation_seed=settings['validation_seed'],

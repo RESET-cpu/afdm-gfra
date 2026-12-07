@@ -1,46 +1,35 @@
-"""Physical AFDM atoms and derivatives within each wrapped-chirp delay interval.
-
-Delay is in samples; frequency is in subcarrier spacings. A removable scalar
-phase is absorbed into the free complex path gain. See docs/OFFGRID_BASELINES.md.
-"""
+"""Luo path atoms for the known-phase off-grid dictionary."""
 from functools import lru_cache
 import numpy as np
 from channel import config as physical
-from waveform.afdm.path_operator_multicycle_full import daft_matrix
+from waveform.afdm.continuous import continuous_path_matrix
 
+# Keep the published dictionary resolution and refinement budget.
 ORDER = int(round(2 * physical.N * physical.C1))
 MAX_FREQUENCY = physical.NU_MAX_HZ / physical.DELTA_F_HZ
 
 
-def path_atom(delay, frequency, derivatives=False):
-    """Return H, first derivatives [d,v], and second derivatives [dd,dv,vv]."""
+def path_atom(delay, frequency, derivatives=False, *, second_derivatives=True):
+    """Use delay in samples and Doppler in subcarrier spacings."""
     n = physical.N
-    if not (np.isfinite(delay) and np.isfinite(frequency) and 0 <= delay < n):
-        raise ValueError("finite folded delay in [0,N) and frequency required")
-    r, s = np.arange(n)[:, None], np.arange(n)[None, :]
-    eta = r - delay
-    wrapped = np.remainder(eta, n)
-    rho = np.floor(2 * physical.C1 * wrapped + s / n)
-    phase = (physical.C2*s**2 + physical.C1*(eta**2-delay**2)
-             + s*wrapped/n - rho*wrapped + frequency*r/n)
-    basis = np.exp(2j*np.pi*phase)/np.sqrt(n)
-    transform = daft_matrix(n, physical.C1, physical.C2)
-    apply = lambda x: np.einsum("ri,is->rs", transform, x, optimize=False)
-    h = apply(basis)
+    hz = physical.DELTA_F_HZ
+    order = 2 if derivatives and second_derivatives else int(derivatives)
+    response = continuous_path_matrix(
+        n, np.remainder(delay, n), hz * np.asarray(frequency), 1 / physical.BANDWIDTH_HZ,
+        0, physical.C1, physical.C2, derivative_order=order,
+    )
     if not derivatives:
-        return h
-    # rho and the wrap index are constant strictly inside a delay interval.
-    td = 2j*np.pi*(-2*physical.C1*r-s/n+rho)
-    tv = 2j*np.pi*r/n
-    first = np.stack([apply(basis*td), apply(basis*tv)])
-    second = np.stack([apply(basis*td**2), apply(basis*td*tv), apply(basis*tv**2)])
+        return response
+    h, first, second = response
+    first = first * np.array([1., hz])[:, None, None]
+    if second is not None:
+        second = second * np.array([1., hz, hz**2])[:, None, None]
     return h, first, second
 
 
 def delay_bounds(delay):
     cell = min(int(np.floor(delay*ORDER)), physical.N*ORDER-1)
-    # Stay on the same differentiable branch, including near a wrap point.
-    return np.array([cell/ORDER+1e-10, (cell+1)/ORDER-1e-10])
+    return np.array([cell/ORDER, (cell+1)/ORDER])
 
 
 @lru_cache(maxsize=4)
@@ -51,7 +40,7 @@ def sampling_grid(doppler_step=.5):
     frequencies = np.linspace(-MAX_FREQUENCY, MAX_FREQUENCY,
                                int(np.ceil(2*MAX_FREQUENCY/doppler_step))+1)
     coordinates = np.array([(d,v) for d in delays for v in frequencies])
-    atoms = np.stack([path_atom(d,v) for d,v in coordinates])
+    atoms = path_atom(coordinates[:, 0], coordinates[:, 1])
     atoms.setflags(write=False); coordinates.setflags(write=False)
     return atoms, coordinates, float(frequencies[1]-frequencies[0])
 

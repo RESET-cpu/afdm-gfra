@@ -1,11 +1,12 @@
-"""Previously verified NTN-TDL profile generation, unchanged numerically."""
+"""NTN-TDL tap profiles on the common Luo waveform and satellite geometry."""
 from dataclasses import replace
 import numpy as np
 from scenario.unknown_phase import generate_case
 from channel.phase import phase_operator
 from channel import config as cfg
 from scenario.geometry_consistent import draw_scene
-from scenario.continuous import full_h_and_phase
+from scenario.continuous import block_observation
+from scenario.generate import standardized_noise
 from channel.observation import array_sha256
 
 SOURCE = 'https://atisorg.s3.amazonaws.com/archive/3gpp-documents/Rel15/ATIS.3GPP.38.811.V1530.pdf'
@@ -26,8 +27,8 @@ def profile_scene(seed, profile, *, users=40, activity_probability=.1):
 
     A/B/C use independent fading streams; D is the exact original sampler.
     Match total expected tap power to D, without per-realization normalization.
-    Common per-user satellite Doppler and direction remain the project model;
-    this does not simulate the full time-varying terrestrial Doppler spectrum.
+    Each user has a common satellite Doppler and direction. The experiment
+    applies the controlled path-dependent Doppler offsets to this scene.
     """
     if profile not in PROFILES:
         raise ValueError('Expected NTN-TDL-A/B/C/D')
@@ -56,28 +57,24 @@ def profile_scene(seed, profile, *, users=40, activity_probability=.1):
 
 
 def generate_profile_case(seed, snr_db, scale, *, profile, users=40, frames=16, activity_probability=.1):
-    # Original D path is unchanged, including its activity conditioning and RNG.
     public, truth, metadata = generate_case(seed, snr_db, scale, users=users, frames=frames,
                                             activity_probability=activity_probability)
     scene, factor = profile_scene(seed, profile, users=users, activity_probability=activity_probability)
     if profile != 'D':
         scene = replace(scene, activity=truth['activity'].copy())
-        h, _ = full_h_and_phase(scene, frames)
         operator = phase_operator(public['pilot'], truth['phase_slopes'])
-        clean = np.einsum('qkn,kmrn->qmr', operator, h, optimize=False)
+        h, clean = block_observation(scene, public['pilot'], operator)
         power = float(np.mean(abs(clean)**2))
         variance = power*10.**(-snr_db/10)
-        rng = np.random.default_rng(np.random.SeedSequence([seed, 2096]))
-        shape = (32, h.shape[1], cfg.N)
-        epsilon = ((rng.normal(size=shape)+1j*rng.normal(size=shape))/np.sqrt(2))[:frames]
+        epsilon = standardized_noise(seed, frames, h.shape[1])
         public.update(observation=clean+np.sqrt(variance)*epsilon, noise_variance=variance)
         truth = dict(truth, channel=h)
-        metadata.update(generator_version='experiment_ntn_tdl_profiles_v1', physical_clean_power=power,
+        metadata.update(generator_version='luo_path_doppler_ntn_tdl_profiles_v1', physical_clean_power=power,
                         noise_variance=variance, standardized_noise_sha256=array_sha256(epsilon))
     metadata.update(channel_model='NTN-TDL-'+profile, profile_source=SOURCE,
                     profile_table='6.9.2-'+str('ABCD'.index(profile)+1),
                     profile_components=PROFILES[profile], expected_tap_power_scale=factor,
-                    profile_scope='Tabulated power-delay/fading profile in the fixed project geometry; common direction and satellite Doppler',
+                    profile_scope='Tabulated profiles with device-wise satellite Doppler and differential path Doppler',
                     power_policy='Match total expected tap power to frozen D; never normalize individual channels',
                     cross_profile_pairing='Same geometry, activity, pilot and standard noise; D retains original fading stream')
     return public, truth, metadata
