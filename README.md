@@ -2,7 +2,7 @@
 
 [论文](paper/main.pdf) · [源文件](paper/) · [版权说明](RIGHTS.md)
 
-`paper-code-new` 对应逐径模型与方案 C。原路线保存在 [paper-code](https://github.com/RESET-cpu/afdm-gfra/tree/paper-code) 分支。[既有结果](results/) 来自原路线，新实验单独写入 `results/q12/`。
+`paper-code-new` 对应逐径模型与方案 C。原路线保存在 [paper-code](https://github.com/RESET-cpu/afdm-gfra/tree/paper-code) 分支。当前定稿图 4–7 和表 IV 的[绘图数据与校验说明](results/paper/README.md)独立存放在 `results/paper/`。其余编号结果目录沿用原路线。重绘定稿与复算表 IV 无需下载模型权重。
 
 ## 下载与运行
 
