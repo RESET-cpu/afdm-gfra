@@ -1,0 +1,17 @@
+\begin{table}[!t]
+\centering
+\caption{Activity Error Rate (\%)}
+\label{tab:convergence-aer}
+\footnotesize
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+Channel prior & Activity update & AER \\
+\midrule
+Generative & Classifier & 0.08 \\
+Generative & Gaussian & 82.72 \\
+Gaussian & Classifier & 89.71 \\
+Gaussian & Gaussian & 12.71 \\
+\bottomrule
+\end{tabular*}
+\end{table}

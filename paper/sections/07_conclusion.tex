@@ -2,23 +2,22 @@
 \label{sec:conclusion}
 
 % Included in both manuscript versions on 2026-11-03 at the author's request.
-We investigated GNSS-independent GFRA for LEO satellite IoT systems without
-device-side precompensation. The proposed multi-frame AFDM scheme represents
-cross-frame effective channels via a common matrix with Doppler-induced phase
-rotations, accumulating pilot observations without increasing unknown channel
-coefficients. GP-MP alternates linear estimation with joint denoising: its
-score-based denoiser captures off-grid leakage without assuming sparsity, its
-divergence yields the average posterior variance without a second score
-network, and a binary classifier estimates the activity log likelihood ratio
-directly to avoid Gaussian overestimation bias.
+We developed a multi-frame AFDM scheme for GNSS-independent GFRA
+in LEO satellite IoT systems without device-side precompensation.
+The receiver combines observations of the same path channels across
+pilot frames. GP-MP alternates linear estimation and joint denoising.
+The score-based denoiser captures off-grid leakage, and its divergence
+yields the average posterior variance without a second score network.
+A binary classifier estimates the activity log likelihood ratio directly
+to avoid Gaussian overestimation bias.
 
 GP-MP achieved lower NMSE and AER than adapted STMP with less model
-storage, fewer FLOPs per block, and shorter GPU runtime. Its NMSE was
-also lower than that of all sparse baselines. At $0$~dB SNR, GP-MP
-reached $-12$~dB NMSE with $16$ pilot frames, $20\%$ fewer than adapted
-STMP required. Pilot-based phase estimation in GP-MP-PE increased NMSE
-by $0.28$--$0.60$~dB relative to GP-MP across the tested SNRs. Both receivers
-generalized from NTN-TDL-D to profiles A, B, and C without retraining.
+storage, fewer FLOPs per block, and shorter GPU runtime. At $0$~dB SNR,
+the NMSE of GP-MP decreased with each increase in $Q$ up to $30$.
+With estimated phases, the gains were small beyond $18$ frames.
+In the SNR sweep at $Q=16$, phase estimation increased NMSE by
+$0.28$--$0.60$~dB. Both receivers generalized from NTN-TDL-D
+to profiles A, B, and C without retraining.
 Future work will extend this framework to asynchronous reception
 with shorter prefixes, lightweight models adapting to varying satellite
 geometries, joint data detection, and multi-satellite cooperative reception.
