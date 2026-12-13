@@ -1,23 +1,22 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-% Included in both manuscript versions on 2026-11-03 at the author's request.
-We developed a multi-frame AFDM scheme for GNSS-independent GFRA
-in LEO satellite IoT systems without device-side precompensation.
-The receiver combines observations of the same path channels across
-pilot frames. GP-MP alternates linear estimation and joint denoising.
-The score-based denoiser captures off-grid leakage, and its divergence
-yields the average posterior variance without a second score network.
-A binary classifier estimates the activity log likelihood ratio directly
-to avoid Gaussian overestimation bias.
+We proposed a multi-frame AFDM scheme for GNSS-independent GFRA
+in LEO satellite IoT systems. Accounting for the Doppler-induced
+phase rotations allows the satellite to combine observations of
+the same path channels across pilot frames. In GP-MP, a coarse
+delay--Doppler grid provides an approximation to the activity
+likelihood, while two score networks estimate the posterior mean
+and average posterior variance of the effective channel under the
+active hypothesis. The receiver updates the activity probabilities
+and channel estimates jointly as it refines the inter-frame phases.
 
-GP-MP achieved lower NMSE and AER than adapted STMP with less model
-storage, fewer FLOPs per block, and shorter GPU runtime. At $0$~dB SNR,
-the NMSE of GP-MP decreased with each increase in $Q$ up to $30$.
-With estimated phases, the gains were small beyond $18$ frames.
-In the SNR sweep at $Q=16$, phase estimation increased NMSE by
-$0.28$--$0.60$~dB. Both receivers generalized from NTN-TDL-D
-to profiles A, B, and C without retraining.
-Future work will extend this framework to asynchronous reception
-with shorter prefixes, lightweight models adapting to varying satellite
-geometries, joint data detection, and multi-satellite cooperative reception.
+With $12$ pilot frames, the NMSE of GP-MP continued to decrease
+as the SNR increased, reaching $-21.83$~dB at $15$~dB. Its AER
+was close to that of EM-MVSP (8) from $-6$ to $0$~dB. Increasing
+the pilot length revealed a limitation of phase estimation. At
+$6$~dB, the NMSE decreased as the number of frames increased
+from $6$ to $18$, but increased beyond $18$ frames, whereas the
+NMSE with known phases continued to decrease. This result
+motivates further work on phase estimation over longer pilot blocks
+and on joint activity and data detection with shorter prefixes.

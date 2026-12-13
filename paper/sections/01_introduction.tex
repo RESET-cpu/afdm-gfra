@@ -39,7 +39,7 @@ waveform, orthogonal time frequency space (OTFS) modulation converts
 time--frequency channels into quasi-static delay--Doppler channels over a
 frame, and has therefore been widely studied for satellite
 access~\cite{shen2025,hadani2017}. For satellite
-GFRA, massive multiple-input multiple-output OTFS was adopted
+GFRA, massive multiple-input multiple-output (MIMO) OTFS was adopted
 in~\cite{shen2022_mimootfs} to exploit channel sparsity in the
 delay--Doppler--angle domain and identify active devices from estimated channel
 energies, whereas the authors in~\cite{zhou2023_otfs_access} embedded training
@@ -53,7 +53,7 @@ two-dimensional OTFS modulator remains a concern for power-limited IoT
 devices~\cite{xu2026,rou2024}.
 
 As an alternative, affine frequency division multiplexing (AFDM) is a multicarrier
-chirp waveform based on the discrete affine Fourier transform that offers a
+chirp waveform based on the discrete affine Fourier transform (DAFT) that offers a
 low-complexity solution for doubly dispersive
 channels~\cite{bemani2022,huang2026,ding2026}. Its chirp parameters can be
 tuned to the delay and Doppler spreads to provide Doppler robustness, while its
@@ -69,39 +69,54 @@ recovery over a fixed delay--Doppler grid.
 
 In practical propagation environments, fractional delays and Doppler shifts
 cause power leakage across the AFDM effective channel, weakening the sparsity
-required by grid-based recovery~\cite{huang2026}. Although off-grid sparse
-Bayesian learning (SBL) and grid-refinement methods account for fractional
-delays or Doppler shifts in OTFS~\cite{WeiEtAl2022OffgridSBL} and
-AFDM~\cite{li2025_afdm_sbl,luo2026_afdm_fdfd}, they still rely on a parametric
-sparse-path model, so residual mismatch in path-parameter estimation or
-dictionary linearization directly degrades channel reconstruction. By contrast,
-a generative model learns the joint distribution of the AFDM effective channel
-directly from channel samples~\cite{balevi2021_generative}, without imposing
-sparsity or grid alignment~\cite{huang2026,cai2026}. The resulting prior
-captures leakage-induced correlations and enables direct effective-channel
-estimation without first recovering individual path delays and Doppler
-shifts~\cite{huang2026}.
+required by grid-based recovery~\cite{huang2026}. Zuo et al.~\cite{zuo2023_ofdm_connectivity} developed modified variance
+state propagation (MVSP) for JADCE by exploiting channel sparsity in the
+delay--Doppler--user domain. The choice of grid resolution entails a tradeoff
+between representation accuracy and computational complexity. A finer grid
+reduces discretization error at the cost of searching more delay--Doppler
+pairs. To mitigate grid mismatch, the authors of~\cite{zuo2023_ofdm_connectivity}
+further proposed an expectation--maximization extension of MVSP (EM-MVSP)
+that iteratively refines the delay and Doppler grid points. Off-grid sparse
+Bayesian learning (SBL) and grid refinement have also been applied to channel
+estimation in OTFS~\cite{WeiEtAl2022OffgridSBL} and
+AFDM~\cite{li2025_afdm_sbl,luo2026_afdm_fdfd}. Although these methods improve
+channel representation accuracy, errors in the estimated multipath parameters
+can still propagate to the reconstructed channel. Whether reliable activity
+detection requires the same delay--Doppler resolution as accurate channel
+reconstruction remains unclear.
 
-Such a prior has been used for AFDM channel estimation on a LEO satellite
-link~\cite{huang2026}. A score-based model learns the effective-channel
-distribution, and likelihood-annealed Langevin dynamics combines the learned
-prior with pilot observations to estimate the channel. However, this approach
-assumes that the transmitting device is already known to be active. For massive
-random access, the two-stage method in~\cite{ying2026} first identifies active
-devices and then uses a diffusion model to estimate their channels and detect
-their data. The detected active-device set remains fixed during the latter
-stage, so subsequent channel estimates do not refine the activity decisions.
-Moreover, diffusion sampling requires repeated evaluations of the score network.
-To avoid multi-step sampling, the score-based turbo message passing (STMP)
-algorithm in~\cite{cai2026} incorporates a generative channel prior into
-iterative JADCE through single-step denoising. However, its per-subcarrier
-OFDM observation model does not capture the inter-subcarrier coupling
-induced by fractional delays and Doppler shifts in AFDM. To the best of our
-knowledge, JADCE using a generative channel prior has not been investigated for
-GNSS-independent AFDM satellite GFRA under large differential delays and Doppler
-shifts.
+Generative models offer an alternative approach to channel estimation by
+learning the channel distribution directly from samples~\cite{balevi2021_generative}.
+The learned prior can capture correlations among channel coefficients without
+assuming sparsity or grid alignment~\cite{huang2026,cai2026}. For LEO satellite
+AFDM communications, Huang et~al.~\cite{huang2026} combined a score-based
+generative prior with likelihood-annealed Langevin dynamics to estimate the
+effective channel and demonstrated robustness to power leakage caused by
+fractional delays and Doppler shifts. Different channel representations
+can also reveal distinct physical structures to the denoiser. For LEO
+satellite MIMO-OFDM systems, Han et~al.~\cite{han2026_leo_mimo} studied
+diffusion-based channel estimation in two domains. They exploited high
+spatial correlation in the space--frequency domain and sparsity in the
+angle--delay domain. Both studies assume known device activity.
 
-To fill this gap, this paper investigates generative-prior-aided JADCE for
+For massive random access with unknown device activity, Ying et~al.~\cite{ying2026}
+proposed a two-stage approach that first identifies active devices and then
+uses a diffusion model to estimate their channels and detect their data.
+The detected active-device set remains fixed during the second stage, so
+subsequent channel estimates do not refine the activity decisions. Moreover,
+diffusion sampling requires repeated evaluations of the score network.
+To avoid multi-step sampling, Cai et~al.~\cite{cai2026} developed score-based
+turbo message passing (STMP), which incorporates a generative channel prior
+into iterative JADCE through single-step denoising. STMP was developed for
+MIMO-OFDM systems with per-subcarrier observations. In LEO satellite AFDM
+systems, fractional delays and Doppler shifts spread the energy of each
+path across multiple cyclic diagonals of the DAFT-domain channel
+matrix~\cite{bemani2022,huang2026}. Satellite motion and array geometry
+also give rise to spatial-temporal correlation~\cite{su2025_leo_gbsm}.
+How to exploit both structures in a generative channel prior for JADCE
+in GNSS-independent satellite GFRA remains an open question.
+
+To address these challenges, this paper investigates generative-prior-aided JADCE for
 GNSS-independent multi-frame AFDM satellite GFRA. Our main contributions are
 summarized as follows.
 
@@ -111,28 +126,36 @@ summarized as follows.
 differential delays and Doppler shifts at the satellite without device-side
 precompensation. We derive the multi-frame input--output model and show that,
 under a slowly varying delay--Doppler channel, the effective channels of each
-device across frames differ only by Doppler-induced phase rotations; additional
-pilot frames therefore accumulate observations of the same compact channel
-matrix without increasing the number of unknowns.
+path across frames differ only by a Doppler-induced phase rotation.
+Additional pilot frames thus provide more observations of the same
+path channels without increasing the number of channel coefficients.
 
-\item We develop a generative-prior message-passing (GP-MP) algorithm that
-alternates multi-frame linear estimation with per-device joint denoising. For
-\textbf{\textit{channel estimation}}, a score-based denoiser trained via
-denoising score matching captures off-grid leakage without assuming sparsity or
-grid alignment, and its divergence yields the average posterior variance
-without a separate variance network. For \textbf{\textit{activity detection}},
-we show that a Gaussian approximation to the active prior can overestimate
-activity probabilities even with the exact posterior mean and covariance, and
-therefore train a binary classifier to estimate the active-versus-inactive log
-likelihood ratio directly.
+\item We develop a generative-prior message-passing (GP-MP) algorithm for
+JADCE. \textbf{\textit{For channel estimation,}} we design a score-based
+generative prior that fuses DAFT-domain and spatial-temporal features to
+exploit both the cyclic diagonal structure of the AFDM channel matrix and
+the geometric coupling between the satellite array response and the
+Doppler shift induced by satellite motion. Learning the effective-channel
+distribution directly avoids the representation error introduced by
+discretizing path delays and Doppler shifts.
+\textbf{\textit{For activity detection,}} we analyze the effect of grid
+mismatch under a single-path approximation. As the pseudo-observation noise
+variance vanishes, nonzero correlation between the active channel and at
+least one atom of a fixed finite grid suffices for reliable detection,
+even when grid mismatch induces an error floor in channel estimation.
+This weaker resolution requirement motivates the use of a coarse delay--Doppler grid
+to approximate the likelihood under the active hypothesis, reducing the
+computational cost of activity detection. At each iteration, GP-MP
+combines the activity probabilities with the posterior mean and average
+posterior variance of the channel under the active hypothesis.
 
-\item Simulations show that GP-MP achieves a lower channel normalized
-mean-squared error (NMSE) than all evaluated baselines and a lower activity
-error rate (AER) than adapted STMP across the tested signal-to-noise ratios
-(SNRs). At $0$~dB SNR, increasing the number of pilot frames from
-$1$ to $12$ lowers the NMSE of GP-MP from $1.55$ to $-14.39$~dB.
-Relative to adapted STMP, GP-MP also reduces model storage, per-block FLOPs, and GPU
-runtime by $49.2\%$, $26.9\%$, and $30.4\%$, respectively.
+\item Simulations with $12$ pilot frames show that the channel
+estimation gain of GP-MP over EM-MVSP increases with the
+signal-to-noise ratio (SNR). Compared with EM-MVSP after $12$
+iterations, GP-MP reduces the normalized mean-squared error
+(NMSE) by $0.98$~dB at $0$~dB SNR and by $3.78$~dB at $15$~dB SNR.
+In the lower SNR range from $-6$ to $0$~dB, GP-MP and EM-MVSP
+after eight iterations yield comparable activity error rates (AERs).
 
 \end{enumerate}
 

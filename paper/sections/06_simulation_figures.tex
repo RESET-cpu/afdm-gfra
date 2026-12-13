@@ -1,0 +1,126 @@
+% Keep each group together and let IEEEtran place it after its call in Section VI.
+\makeatletter
+\newcommand{\simulationtable}{%
+  \def\@captype{table}%
+  \renewcommand{\arraystretch}{1.05}%
+  \setlength{\aboverulesep}{1.5pt}%
+  \setlength{\belowrulesep}{1.5pt}}
+\newcommand{\singlecolumnplot}[1]{\includegraphics[trim=0 7.5bp 0 1.5bp,clip,width=0.95\columnwidth]{#1}}
+
+\newcommand{\simulationSettings}{%
+\begin{figure*}[t]
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\begingroup
+\simulationtable
+\caption{Simulation Parameters}
+\label{tab:simulation-parameters}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}ll@{\hspace{7pt}}ll@{}}
+\toprule
+Parameter & Value & Parameter & Value \\
+\midrule
+Carrier freq. $f_c$ & $2$~GHz & Chirp subcarriers $N$ & $16$ \\
+Satellite altitude & $600$~km & Subcarrier spacing $\Delta f$ & $30$~kHz \\
+Beam radius & $128$~km & Chirp params. $(c_1,c_2)$ & $(7/32,1/320)$ \\
+Min. elevation & $30^\circ$ & CPP length $N_{\rm CPP}$ & $336$ \\
+UPA $M_y\times M_z$ & $4\times4$ & Diff.-delay range & $[0,699]~\mu$s \\
+Spacing $d_y,d_z$ & $\lambda/2$ & Doppler range & $[-41,41]$~kHz \\
+Channel profile & NTN-TDL-D & Delay spread & $[30,50]$~ns \\
+Rician factor & $11.707$~dB & Default $(K,Q,p)$ & $(40,12,0.1)$ \\
+\bottomrule
+\end{tabular}
+\par\endgroup\par\vspace{20pt}
+\begingroup
+\simulationtable
+\caption{Architecture of the Two Networks}
+\label{tab:network-architectures}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Layer or stage & Channels & Map size \\
+\midrule
+Input convolution & $128$ & $N\times N$ \\
+Residual stages 1--2 & $128,256$ & $N\times N,\,N/2\times N/2$ \\
+Residual stages 3--4 (dil. 2, 4) & $256,256$ & $N/2\times N/2$ \\
+Refinement blocks 1--3 & $256,256,128$ & $N/2\times N/2$ \\
+Refinement block 4 & $128$ & $N\times N$ \\
+Output convolution & $2M$ & $N\times N$ \\
+\bottomrule
+\end{tabular}
+\par\endgroup\par\vspace{20pt}
+\centering
+\singlecolumnplot{channel_denoising.pdf}
+\caption{Channel denoising performance under AWGN.}
+\label{fig:cstmp-denoising}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{luo_100/pilot_frames.pdf}
+\caption{NMSE versus the number of pilot frames at $6$~dB.}
+\label{fig:cstmp-pilots}\par\vspace{7pt}
+\centering
+\singlecolumnplot{luo_100/convergence.pdf}
+\caption{NMSE versus iteration number at $6$~dB.}
+\label{fig:cstmp-convergence}\par\vspace{7pt}
+\begingroup
+\simulationtable
+\caption{Activity Detection and Channel Estimation at $6$~dB}
+\label{tab:convergence-aer}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}cllrr@{}}
+\toprule
+ & Channel prior & Activity likelihood & AER & NMSE (dB) \\
+\midrule
+A & Generative & Grid & $0.00000$ & $-18.03$ \\
+B & Generative & Gaussian & $0.25900$ & $-15.96$ \\
+C & Gaussian & Grid & $0.31775$ & $-0.18$ \\
+D & Gaussian & Gaussian & $0.06425$ & $-0.44$ \\
+\bottomrule
+\end{tabular}
+\par\endgroup
+\end{minipage}
+\end{figure*}%
+}
+
+\newcommand{\simulationSweeps}{%
+\begin{figure*}[t]
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{luo_100/snr_nmse.pdf}
+\caption{NMSE versus SNR with $Q=12$ and $p=0.1$.}
+\label{fig:cstmp-snr}\par\vspace{10pt}
+\centering
+\singlecolumnplot{luo_100/snr_aer.pdf}
+\caption{AER versus SNR with $Q=12$ and $p=0.1$.}
+\label{fig:snr-aer}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{luo_100/load_nmse_verified.pdf}
+\caption{NMSE versus device activity probability at $6$~dB.}
+\label{fig:cstmp-activity}\par\vspace{10pt}
+\centering
+\singlecolumnplot{luo_100/load_aer_preview_493.pdf}
+\caption{AER versus activity probability at $-4$~dB (493 scenes, interim).}
+\label{fig:load-aer}
+\end{minipage}
+\end{figure*}%
+}
+
+\newcommand{\simulationProfiles}{%
+\begin{figure*}[t]
+\centering
+\includegraphics[trim=0 9bp 0 5bp,clip,width=0.96\textwidth]{luo_100/cross_seven.pdf}
+\caption{NMSE versus SNR on NTN-TDL-A, B, and C. The GP-MP networks are trained on NTN-TDL-D.}
+\label{fig:cstmp-cross}
+\end{figure*}%
+}
+
+\makeatother
