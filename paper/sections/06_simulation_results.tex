@@ -15,8 +15,7 @@ We draw a random heading for each device moving at $3$~km/h and
 independent directions for the diffuse components to obtain the
 path-dependent Doppler offsets in Section~\ref{sec:system}.
 
-Unless otherwise specified, we use the 3GPP non-terrestrial network
-tapped delay line (NTN-TDL) profile D~\cite{3gpp38811}. The
+Unless otherwise specified, we use the 3GPP NTN-TDL profile D~\cite{3gpp38811}. The
 line-of-sight gain has constant magnitude and uniform phase, and
 the diffuse gains are zero-mean proper complex Gaussian.
 We use the DFT pilots in Section~\ref{sec:transmission-scheme}
@@ -29,7 +28,7 @@ observation in \eqref{eq:mmv} divided by $\sigma^2$.
 \label{sec:training-settings}
 Each sample contains the channel matrix of one device across all
 $M$ antennas. We use $50{,}000$ training and $5{,}000$ validation
-samples from NTN-TDL-D. The mean and second-order score networks
+samples from NTN-TDL-D. The mean and variance networks
 have separate weights and share the multiscale architecture
 in Table~\ref{tab:network-architectures}~\cite{lin2017,song2019,cai2026}.
 The mean network also incorporates the DAFT and spatial-temporal
@@ -40,7 +39,7 @@ features described in Section~\ref{sec:score-denoising}.
 We train the mean network using \eqref{eq:first-loss} for up to
 $200$ epochs and select the weights with the lowest mean validation
 NMSE in dB across six equal SNR intervals from $0$ to $30$~dB.
-With the mean network fixed, we train the second-order score network
+With the mean network fixed, we train the variance network
 using \eqref{eq:second-loss} for $100$ epochs and select the weights
 with the lowest validation loss. Both stages use a batch size of
 $64$, an initial learning rate of $10^{-4}$, and an exponential
@@ -50,9 +49,11 @@ noise variance $v$ ranges from $10^{-3}$ to $10^2$.
 \subsubsection{Compared Receivers}
 \label{sec:compared-receivers}
 GAGP-MP estimates one inter-frame phase increment per device.
-GAGP-MP (oracle) uses the relative phase of each path and the
-nominal path power fractions as described in Section~\ref{sec:oracle}.
-Both receivers estimate the device activities and effective channels.
+To isolate the effect of phase estimation errors, GAGP-MP (oracle) is
+supplied with the true relative path phases and nominal path power
+fractions while retaining the same channel prior and message-passing
+structure. Both receivers estimate the device activities and effective
+channels.
 
 We adapt MVSP and EM-MVSP~\cite{zuo2023_ofdm_connectivity} to the
 AFDM observations and supply both with the true relative path phases.
@@ -109,7 +110,7 @@ path parameters and line-of-sight gain.
 
 The gain from adding spatial-temporal features increases from
 $0.48$~dB at an input SNR of $0$~dB to $4.75$~dB at $30$~dB.
-Between $20$ and $30$~dB, the NMSE of off-grid SBL stays within
+Between $20$ and $30$~dB, the NMSE of off-grid SBL remains within
 $0.7$~dB of $-28$~dB, whereas the NMSE of the GAGP-MP denoiser
 decreases from $-40.12$ to $-48.61$~dB. The input SNR in this
 experiment specifies the noise level of a single denoising step.
@@ -120,7 +121,7 @@ the iterations.
 \label{sec:pilot-frames}
 Figure~\ref{fig:cstmp-pilots} shows the NMSE at a received SNR
 of $0$~dB. With one frame, the relative path phases are all unity
-and the two GAGP-MP receivers give identical estimates.
+and the two GAGP-MP receivers yield identical estimates.
 Increasing $Q$ from $6$ to $12$ reduces the NMSE of GAGP-MP
 from $-14.65$ to $-16.90$~dB. Six additional frames yield a
 further $0.70$~dB gain. The NMSE changes by only $0.01$~dB between
@@ -137,15 +138,15 @@ separate grids for delay--Doppler pairs and array directions
 and refines the phase estimates from pilot residuals.
 GAGP-MP (geometry only) pairs each direction
 with its satellite Doppler shift in the activity likelihood.
-Its denoiser uses DAFT features alone, with a second-order
-score network trained for that denoiser. GAGP-MP (fusion only)
+Its denoiser uses DAFT features alone, with a variance network
+trained for that denoiser. GAGP-MP (fusion only)
 fuses DAFT and spatial-temporal features but treats direction and
 within-frame Doppler shift as independent in the likelihood.
 It evaluates the full grid with the product of the two marginal
 weights. The proposed receiver combines feature fusion with
 geometric pairing.
 
-The curves retain the last estimate after each receiver stops.
+The curves retain the last estimate after each receiver terminates.
 By iteration $20$, GAGP-MP is within $0.03$~dB of its final NMSE.
 Adding spatial-temporal features reduces the final NMSE by
 $2.77$~dB and the average iteration count from $49.02$ to $38.98$.
@@ -162,7 +163,7 @@ construction.
 \label{sec:jadce-performance}
 Figure~\ref{fig:cstmp-snr} shows how the grid resolution affects
 channel estimation. From $5$ to $15$~dB, the NMSE of coarse-grid
-MVSP stays near $-9$~dB. At $15$~dB, halving the delay spacing
+MVSP remains near $-9$~dB. At $15$~dB, halving the delay spacing
 reduces its NMSE by $8.08$~dB. Refining the grid with EM-MVSP (12)
 yields another $2.31$~dB gain. GAGP-MP estimates the effective
 channel directly and improves on EM-MVSP (12) by $3.06$~dB at

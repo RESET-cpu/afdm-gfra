@@ -1,125 +1,140 @@
 \section{GAGP-MP Algorithm}
 \label{sec:overall}
 
-The phase probabilities in \eqref{eq:joint-evidence} give an
-initial rotation for combining the pilot frames. To refine it,
-we use the full channel estimate to predict each frame of the
-received signal.
+This section completes the GAGP-MP receiver by combining the pilot
+likelihoods from Section~\ref{sec:density-ratio} with the channel
+posterior mean and variance from Section~\ref{sec:score-denoising}. Specifically, we
+derive the inter-frame phase update, summarize the overall iterative
+schedule, and analyze the computational complexity.
 
 \subsection{Inter-Frame Phase Estimation}
 \label{sec:phase-estimation}
 
 \subsubsection{Phase Estimate from the Pilot Likelihood}
-For $Q>1$, a single phase increment must account for all $Q$
-rotations. Under activity, the mean rotation vector is $\mathbf m_{\rm g}=
-\sum_h\pi_{kh}\mathbf f(\beta_h)$. Its closest point of the form
-$\mathbf f(\beta)$ minimizes the mean-squared error in the rotations. Since $\|\mathbf f(\beta)\|^2=Q$, the projection takes the form
+For $Q>1$, a single phase increment must represent the phase rotation
+across all $Q$ frames. Under activity, the mean rotation vector from
+\eqref{eq:joint-evidence} is
+$\mathbf m_{\rm g}=\sum_h\pi_{kh}\mathbf f(\beta_h)$, and its closest
+point of the form $\mathbf f(\beta)$ minimizes the mean-squared error
+over the $Q$ rotations. Since $\|\mathbf f(\beta)\|^2=Q$, we define
+the projection operator
 \begin{equation}
- \beta_{\rm g}=\mathcal P(\mathbf m_{\rm g}),\quad
- \mathcal P(\mathbf m)\simeq
+ \mathcal P(\mathbf m)\triangleq
  \arg\max_{\beta\in[-\pi,\pi)}
- \Re\{\mathbf f(\beta)^{\mathsf H}\mathbf m\}.
+ \Re\{\mathbf f(\beta)^{\mathsf H}\mathbf m\},
  \label{eq:phase-projection}
 \end{equation}
-We initialize the projection by an FFT and accept a Newton step
-when the current curvature is negative and the objective does
-not decrease. In the first iteration, the phase candidate is
+which yields the pilot-based phase estimate
+$\beta_{\rm g}=\mathcal P(\mathbf m_{\rm g})$. In practice, we
+approximate $\mathcal P(\mathbf m)$ by initializing with a $B_p$-point FFT and
+accepting a Newton step when the local curvature is negative and the
+objective does not decrease. In the first iteration, no channel
+estimate is yet available, so the phase candidate is set directly to
 $\beta_k^\star=\beta_{\rm g}$.
 
-\subsubsection{Phase Estimate from the Channel Moments}
-In subsequent iterations, fix the residuals and the preceding
-channel moments. A superscript $-$ denotes the preceding iteration. Write $\mathbf v_q$ for row $q$ of
-$\mathbf V_k$ and $\mathbf s_q=\mathbf p_{qk}^{\mathsf T}
-\overline{\mathbf X}_k^-$ for the predicted row before rotation.
-To account for a common phase error in the channel estimate,
-we allow a phase offset $\varphi$ in matching these rows.
-With $z_q=\mathbf v_q\mathbf s_q^{\mathsf H}$, the expected
-squared error for a trial increment $\beta$ is
+\subsubsection{Phase Refinement from the Channel Posterior}
+In subsequent iterations, we refine the phase candidate using the
+residuals and the preceding channel posterior mean and variance, where a superscript $-$
+denotes quantities from the preceding iteration. Let $\mathbf v_q$
+denote row $q$ of $\mathbf V_k$ and
+$\mathbf s_q=\mathbf p_{qk}^{\mathsf T}\overline{\mathbf X}_k^-$ denote
+the predicted row before rotation. To accommodate a common phase offset
+in the channel estimate, we introduce an auxiliary offset $\varphi$
+when matching these rows. Defining
+$z_q=\mathbf v_q\mathbf s_q^{\mathsf H}$, the expected squared error
+for a trial increment $\beta$ is
 \begin{equation}
  \begin{aligned}
- &\sum_q\E\|\mathbf v_q-e^{\mathrm j(\varphi+q\beta)}
+ &\sum_{q=0}^{Q-1}\E\|\mathbf v_q-e^{\mathrm j(\varphi+q\beta)}
                       \mathbf p_{qk}^{\mathsf T}\mathbf X_k\|^2\\
  &\qquad=\text{const.}-2\Re\left\{e^{-\mathrm j\varphi}
-                   \sum_q z_qe^{-\mathrm jq\beta}\right\}.
+                   \sum_{q=0}^{Q-1} z_qe^{-\mathrm jq\beta}\right\},
  \end{aligned}
  \label{eq:phase-error}
 \end{equation}
-Here the expectation uses the preceding activity and channel
-belief. The expected signal energy is independent
-of both phases. Minimizing over $\varphi$ leaves us to maximize
+where the expectation is taken over the preceding activity and channel
+belief, and the expected signal energy is independent of both phases.
+Minimizing \eqref{eq:phase-error} over $\varphi$ therefore reduces to
+maximizing
 \begin{equation}
- F(\beta)=\left|\sum_q z_qe^{-\mathrm jq\beta}\right|.
+ F(\beta)=\left|\sum_{q=0}^{Q-1} z_qe^{-\mathrm jq\beta}\right|.
  \label{eq:phase-objective}
 \end{equation}
 
-To choose the phase step, we use the second moment of the
-correlation. Under the preceding mixture in
-Section~\ref{sec:joint-denoising},
+Starting from $\beta_{\rm g}$, we take a closed-form ascent step on
+$F(\beta)$ by maximizing a concave quadratic minorant whose curvature
+incorporates the posterior channel uncertainty. Specifically, under the
+preceding mixture belief in Section~\ref{sec:joint-denoising}, the
+second moment of the frame correlation is
 \begin{equation}
  \begin{aligned}
  J_q&=\E\big|\mathbf v_q
           (\mathbf p_{qk}^{\mathsf T}\mathbf X_k)^{\mathsf H}\big|^2\\
     &=\frac{|z_q|^2}{p_k^-}
-       +p_k^-(\tau^{\rm post})^- E_p\|\mathbf v_q\|^2 .
+       +p_k^-(\tau^{\rm post})^- E_p\|\mathbf v_q\|^2,
  \end{aligned}
  \label{eq:phase-second}
 \end{equation}
-Under activity the random pilot response has mean
-$\mathbf s_q/p_k^-$ and covariance $(\tau^{\rm post})^- E_p\I_{MN}$.
-Under inactivity it vanishes. We take $J_q=0$ when $p_k^-=0$.
+since under activity the random pilot response has mean
+$\mathbf s_q/p_k^-$ and covariance $(\tau^{\rm post})^- E_p\I_{MN}$,
+whereas under inactivity it vanishes; we set $J_q=0$ when $p_k^-=0$.
 
-Let $h_q=q-(Q-1)/2$, $y_q=z_qe^{-\mathrm jq\beta_{\rm g}}$,
-and $w_q=y_qe^{-\mathrm j\arg\sum_t y_t}$, with zero offset if
-the sum vanishes. Centering the frame index changes only the common
-phase of the sum. Hence
+Let $q_{\rm c}=q-(Q-1)/2$ denote the centered frame index,
+$y_q=z_qe^{-\mathrm jq\beta_{\rm g}}$, and
+$\tilde y_q=y_qe^{-\mathrm j\arg\sum_{q'} y_{q'}}$, with zero offset if the
+sum vanishes. Since centering the frame index alters only the common
+phase of the sum, we obtain the lower bounds
 \begin{equation}
  \begin{aligned}
- F(\beta_{\rm g}+\delta)&\ge\Re\sum_q w_qe^{-\mathrm jh_q\delta}\\
- &\ge F(\beta_{\rm g})+a_1\delta-a_2\delta^2/2 ,
+ F(\beta_{\rm g}+\delta)
+ &\ge\Re\sum_{q=0}^{Q-1}\tilde y_qe^{-\mathrm jq_{\rm c}\delta}\\
+ &\ge F(\beta_{\rm g})+a_1\delta-\frac12 a_2\delta^2,
  \end{aligned}
  \label{eq:phase-minorant}
 \end{equation}
-where $a_1=\sum_q h_q\Im w_q$ and $a_2=\sum_q h_q^2\sqrt{J_q}$.
-The first bound is tight at $\delta=0$. Its second derivative is
-bounded below by $-a_2$ since $|w_q|=|z_q|\le\sqrt{J_q}$, which
-gives the second bound. Maximizing the quadratic yields
+where $a_1=\sum_q q_{\rm c}\Im\tilde y_q$ and
+$a_2=\sum_q q_{\rm c}^2\sqrt{J_q}$. Here, the first inequality is tight
+at $\delta=0$, while its second derivative is bounded below by $-a_2$
+since $|\tilde y_q|=|z_q|\le\sqrt{J_q}$, establishing the quadratic
+minorant. Maximizing this quadratic bound yields the closed-form update
 \begin{equation}
  \beta_k^\star=\operatorname{wrap}(\beta_{\rm g}+a_1/a_2),
  \label{eq:phase-step}
 \end{equation}
-where $\operatorname{wrap}$ reduces the angle to $[-\pi,\pi)$.
-If $a_2=0$, we keep $\beta_{\rm g}$. For the fixed moments in
-\eqref{eq:phase-error}, $F(\beta_k^\star)\ge F(\beta_{\rm g})$.
-
+where $\operatorname{wrap}$ maps the angle into $[-\pi,\pi)$, and we
+retain $\beta_{\rm g}$ if $a_2=0$. Consequently, for the fixed channel
+belief in \eqref{eq:phase-error}, this update guarantees
+$F(\beta_k^\star)\ge F(\beta_{\rm g})$.
 
 \subsubsection{Activity and Phase Updates}
-To damp changes in the effective pilots, we mix the preceding
-distribution and the new one with equal weights. The new distribution
-assigns probability $\widetilde p_k$ to activity with phase
-$\beta_k^\star$. Let $\mathbf m_k$ denote the mean rotation vector
-conditional on activity in the mixture. Taking expectations gives
+To damp variations in the effective pilots across iterations, we form
+an equal-weight mixture of the preceding distribution and the new
+distribution that assigns probability $\widetilde p_k$ to activity with
+phase $\beta_k^\star$. Denoting the conditional mean rotation vector
+under activity in the mixture by $\mathbf m_k$, taking expectations
+yields
 \begin{align}
  p_k&=\tfrac12(p_k^-+\widetilde p_k),\label{eq:active-mix}\\
  p_k\mathbf m_k&=\tfrac12\big[p_k^-\mathbf m_k^-
                 +\widetilde p_k\mathbf f(\beta_k^\star)\big].
  \label{eq:phase-mix}
 \end{align}
-We set $\widehat\beta_k=\mathcal P(\mathbf m_k)$ in
-\eqref{eq:common-pilot}. In the first iteration we use the new
-distribution directly. 
+We then update $\widehat\beta_k=\mathcal P(\mathbf m_k)$ in
+\eqref{eq:common-pilot}. In the first iteration, the new distribution
+is used directly without damping.
 
 \subsection{Overall Algorithm}
 \label{sec:schedule}
 
-Algorithm~\ref{alg:gagp-mp} summarizes the updates. The initial
-linear prior has zero mean and variance $\rho P_H$, where $P_H$
-is the reference second moment per normalized active coefficient.
-We initialize the channel factor in \eqref{eq:site-update} and
-\eqref{eq:site-mean} with zero mean and unit variance. For each
-direction of Gaussian message passing, we use the first extrinsic
-message directly. Thereafter, we assign weight $\eta$ to the new
-mean and variance and $1-\eta$ to the corresponding quantities
-used in the preceding iteration.
+Algorithm~\ref{alg:gagp-mp} summarizes the overall GAGP-MP procedure.
+The linear prior is initialized with zero mean and variance
+$\rho P_H$, where $P_H$ is the reference second moment per normalized
+active coefficient, while the Gaussian site in
+\eqref{eq:site-update}--\eqref{eq:site-mean} is initialized with zero
+mean and unit variance. In each direction of Gaussian message passing,
+the first extrinsic message is applied directly; in subsequent
+iterations, we damp both the mean and the variance with weight $\eta$
+on the new value and $1-\eta$ on the preceding value.
 
 \begin{figure}[!t]
 \centering
@@ -142,160 +157,67 @@ used in the preceding iteration.
   and compute \eqref{eq:joint-evidence} for every device.
   \State For $Q>1$, obtain $\beta_k^\star$ by
   \eqref{eq:phase-projection} and, for $i>1$, \eqref{eq:phase-step}
-  using the preceding channel moments.
+  using the preceding channel posterior mean and variance.
   \State Update $p_k^{(i)}$ and the effective pilots as in
   Section~\ref{sec:phase-estimation}.
-  \State Apply \eqref{eq:linear-response}--\eqref{eq:linear-extrinsic}
+  \State Apply \eqref{eq:linear-filter}--\eqref{eq:linear-extrinsic-mean}
   and damping to obtain $(\mathbf R_k,v)$.
-  \State Estimate the channel moments as in
-  Section~\ref{sec:score-denoising} and apply the Gaussian update in Section~\ref{sec:joint-denoising}.
+  \State Estimate the channel posterior mean and variance as in
+  Section~\ref{sec:score-denoising} and apply the Gaussian site update
+  in Section~\ref{sec:joint-denoising}.
   \State Obtain $\overline{\mathbf X}^{(i)}$ and
-  $v^{\rm post}$ by \eqref{eq:mixture}
-  and \eqref{eq:joint-average-variance}.
+  $v^{\rm post}$ by \eqref{eq:mixture}--\eqref{eq:joint-average-variance}.
   \If{the stopping criterion holds or $i=I_{\max}$}
    \State \textbf{break}
   \EndIf
-  \State Update the linear prior by \eqref{eq:nonlinear-extrinsic}
-  and damping. Set $\widehat{\mathbf Y}_k=
-  \overline{\mathbf A}_k\overline{\mathbf X}_k^{(i)}$.
+  \State Update the linear prior by
+  \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}
+  and damping. Set
+  $\widehat{\mathbf Y}_k=\overline{\mathbf A}_k\overline{\mathbf X}_k^{(i)}$.
  \EndFor
- \State \Return $s\overline{\mathbf X}^{(i)}$, $p_k^{(i)}$,
- $\widehat\alpha_k=\mathbf1\{p_k^{(i)}\ge1/2\}$, and
- $\widehat\beta_k$ for $Q>1$.
+ \State \Return $s\overline{\mathbf X}^{(i)}$, $\{p_k^{(i)},
+ \widehat\alpha_k=\mathbf1\{p_k^{(i)}\ge1/2\}\}_{k=1}^K$, and
+ $\{\widehat\beta_k\}_{k=1}^K$ for $Q>1$.
 \end{algorithmic}
 \vspace{3pt}\hrule height 0.8pt
 \end{minipage}
 \end{figure}
 
-For $Q=1$, we use the original pilots.
-From the second iteration on, we stop when the Frobenius norm of
-$\overline{\mathbf X}^{(i)}-\overline{\mathbf X}^{(i-1)}$ falls
-below $\varepsilon\|\overline{\mathbf X}^{(i-1)}\|_F$. We use $\eta=0.3$, $\varepsilon=10^{-4}$,
-and $I_{\max}=100$.
-
-\subsection{Reception with Known Path Phases}
-\label{sec:oracle}
-
-The oracle knows the relative phases
-$[\bm\Phi_k]_{q\ell}=e^{\mathrm jq\beta_{k\ell}}$ of every candidate
-device and the nominal path power fractions. The activity indicators
-and path channels remain unknown. We omit $k$ when considering one
-device and write $\bm\Gamma=\diag(\gamma_1,\ldots,\gamma_{L_k})$.
-
-\subsubsection{Activity Detection}
-For each direction and delay in \eqref{eq:local-pilot}, replace
-$e^{\mathrm jq\beta_h}g$ by $(\bm\Phi\mathbf g)_q$ with
-$\mathbf g\sim\CN(\mathbf0,\bm\Gamma)$. Let
-$\mathbf U=\bm\Phi\bm\Gamma^{1/2}$, and collect $c_q,e_q$ from
-\eqref{eq:matched-pilots} into $\mathbf c,\mathbf e$. The log
-likelihood ratio becomes
-\begin{equation}
- \begin{aligned}
- \mathbf T&=\I_{L_k}+\mathbf U^{\mathsf H}\diag(\mathbf e)\mathbf U,
- &\mathbf t&=\mathbf U^{\mathsf H}\mathbf c,\\
- \ell_{kbj}&=\mathbf t^{\mathsf H}\mathbf T^{-1}\mathbf t
-                 -\log\det\mathbf T .
- \end{aligned}
- \label{eq:oracle-likelihood}
-\end{equation}
-To see this, stack the blocks $\sqrt{M/v_b}\,\mathbf x_q
-\mathbf U_{q,:}$, where $\mathbf U_{q,:}$ is row $q$ of $\mathbf U$.
-The resulting matrix has Gram matrix $\mathbf T-\I_{L_k}$
-and matched filter output $\mathbf t$. Averaging
-$\exp(\ell_{kbj})$ over the $BJ$ hypotheses gives
-$\Lambda_k$ in \eqref{eq:joint-evidence}.
-
-\subsubsection{Channel Estimation}
-Denote the entries of $\bm\Phi$ by $\Phi_{q\ell}$ and set
-$\bar\phi_q=\sum_\ell(\gamma_\ell/\gamma)\Phi_{q\ell}$.
-We decompose the contribution of device $k$ in \eqref{eq:mmv} as
-\begin{equation}
- \begin{aligned}
- \alpha_k\sum_\ell\Phi_{q\ell}\mathbf p_{qk}^{\mathsf T}\mathbf H_{k\ell}
- &=\bar\phi_q\mathbf p_{qk}^{\mathsf T}\mathbf X_k
-        +\alpha_k\bm\Delta_q,\\
- \bm\Delta_q&=\sum_\ell(\Phi_{q\ell}-\bar\phi_q)
-              \mathbf p_{qk}^{\mathsf T}\mathbf H_{k\ell}.
- \end{aligned}
- \label{eq:oracle-decomposition}
-\end{equation}
-For uncorrelated zero-mean path responses with energies proportional
-to $\gamma_\ell$, the mean-square error of a common coefficient $z$
-is proportional to $\sum_\ell\gamma_\ell|\Phi_{q\ell}-z|^2$.
-Its minimizer is $\bar\phi_q$.
-
-To estimate the remaining term while retaining a single channel
-matrix per device, we approximate the path responses
-$\mathbf p_{qk}^{\mathsf T}\mathbf H_{k\ell}$ by $g_\ell\widetilde{\mathbf s}_q$.
-We obtain the rows $\widetilde{\mathbf s}_q$ by scaling the preceding predictions
-$\mathbf p_{qk}^{\mathsf T}\overline{\mathbf X}_k^-$ by a common
-factor so that $\sum_q\|\widetilde{\mathbf s}_q\|^2=MQE_p$. We set the correction to zero in the first iteration or for a zero prediction.
-Under activity, we fix this waveform and approximate
-the disturbance in $\mathbf v_q$ by white Gaussian noise of variance
-$\omega=\max\{\sigma_n^2,\|\mathbf E\|_F^2/(QMN)\}$.
-Using $c_q=\mathbf v_q\widetilde{\mathbf s}_q^{\mathsf H}/\omega$ and
-$e_q=\|\widetilde{\mathbf s}_q\|^2/\omega$ in the definitions of $\mathbf T$
-and $\mathbf t$ in \eqref{eq:oracle-likelihood}, Gaussian
-conditioning gives
-\begin{equation}
- \widehat{\mathbf g}=\bm\Gamma^{1/2}\mathbf T^{-1}\mathbf t,\quad
- \widehat{\bm\Delta}_q=\widetilde{\mathbf s}_q
-       \sum_\ell(\Phi_{q\ell}-\bar\phi_q)\widehat g_\ell .
- \label{eq:oracle-correction}
-\end{equation}
-
-Stacking the rows into $\widehat{\bm\Delta}_k$, we use
-\eqref{eq:active-mix} and update the mean correction as
-$\mathbf D_k=(\mathbf D_k^-+\widetilde p_k
-\widehat{\bm\Delta}_k)/2$. The linear estimator uses
-$\mathbf Y-\sum_k\mathbf D_k$ and
-$\overline{\mathbf A}_k=\diag(\bar\phi_0,\ldots,\bar\phi_{Q-1})\mathbf P_k$.
-The next prediction is
-$\widehat{\mathbf Y}_k=\overline{\mathbf A}_k\overline{\mathbf X}_k+
-\mathbf D_k$. Both receivers thus use the same channel prior
-and Gaussian message updates.
+For $Q=1$, the receiver uses the original pilots directly. From the
+second iteration onward, the algorithm terminates when
+$\|\overline{\mathbf X}^{(i)}-\overline{\mathbf X}^{(i-1)}\|_F
+<\varepsilon\|\overline{\mathbf X}^{(i-1)}\|_F$. We set $\eta=0.3$,
+$\varepsilon=10^{-4}$, and $I_{\max}=100$.
 
 \subsection{Computational Complexity}
 \label{sec:complexity}
 
-We count dense matrix operations for $Q>1$. Forming the $BJ$ path matrices
-in \eqref{eq:paired-response} and applying them to the
-pilots costs $O(BJ(N^3+KQN^2))$ once per block. Estimating the
-noise variance adds $O(QNM^2+M^3)$ once. Let $I$ denote the
-number of iterations and $I_s$ the number that query the networks.
+We count dense matrix operations for $Q>1$. Once per block, forming
+the $BJ$ path matrices in \eqref{eq:paired-response} and applying them
+to the pilots costs $O(BJ(N^3+KQN^2))$, while noise variance estimation
+in \eqref{eq:mdl} adds $O(QNM^2+M^3)$. Let $I$ denote the total number
+of iterations and $I_s$ denote the number of iterations that query the
+learned networks.
 
-The shared cost per iteration is of order
+In each iteration, projecting onto the candidate directions,
+correlating across delays, solving the linear MMSE system, and updating
+the frame predictions cost
 \begin{equation*}
- \underbrace{KBQMN+KBJQN}_{\text{projection and correlation}}
- +\underbrace{Q^3+Q^2MN+KQMN^2}_{\text{linear estimation and prediction}} .
+ O\big(KBQMN+KBJQN+Q^3+Q^2MN+KQMN^2\big).
 \end{equation*}
-For GAGP-MP, the effective pilots change at each iteration.
-Forming their Gram matrix, evaluating the phase likelihoods, and
+Since the effective pilots change in every iteration, forming their
+Gram matrix, evaluating the $B_0$ phase hypotheses via FFTs, and
 updating the phase estimates add
 \begin{equation*}
  O\big(KNQ^2+KBJB_0\log B_0+K(B_p\log B_p+QMN)\big)
 \end{equation*}
 per iteration, where $B_p$ is the FFT length in
-\eqref{eq:phase-projection} and $B_0,B_p\ge Q$.
+\eqref{eq:phase-projection} with $B_0,B_p\ge Q$.
 
-With known path phases, the pilot Gram matrix and the products
-$\mathbf U^{\mathsf H}\mathbf U$ are computed once at cost
-$O(KNQ^2+KQL_{\rm p}^2)$, where $L_{\rm p}=\max_k L_k$.
-For each device and direction, \eqref{eq:oracle-likelihood} uses
-one factorization for all delays since $e_q$ is independent of $j$.
-Likelihood evaluation and correction together add
-\begin{equation*}
- \begin{aligned}
- O\big(&KB[L_{\rm p}^3+J(QL_{\rm p}+L_{\rm p}^2)]\\
-       &+K[QL_{\rm p}^2+L_{\rm p}^3+QMN]\big)
- \end{aligned}
-\end{equation*}
-per iteration in place of the phase calculations and pilot Gram
-matrix update.
-
-For either receiver, the total cost is the initial cost plus $I$
-times the corresponding per-iteration cost and
-$O(I_sK(C_\theta+C_\psi))$, where $C_\theta$ and $C_\psi$ are
-the costs of the two networks per device. The former includes the
-antenna correlations in \eqref{eq:antenna-mixing} and the
-space--time transforms with a precomputed basis.
+Overall, the total complexity of GAGP-MP comprises the initial setup
+cost, $I$ iterations of the per-iteration signal-processing cost above,
+and $O(I_sK(C_\theta+C_\psi))$, where $C_\theta$ and $C_\psi$ denote
+the single-device inference costs of the mean and variance networks,
+respectively. Note that $C_\theta$ includes the antenna mixing in
+\eqref{eq:antenna-mixing} and the spatial-temporal transforms using the
+precomputed eigenbasis.

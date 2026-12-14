@@ -57,7 +57,7 @@ Posts and Telecommunications, Beijing 100876, China (e-mails:
 \maketitle
 \begin{abstract}
 This paper investigates global navigation satellite system
-(GNSS)-independent grant-free random access (GFRA) in low Earth orbit
+(GNSS)-independent grant-free random access in low Earth orbit
 satellite Internet of Things systems. Without GNSS assistance, devices lack
 time and frequency precompensation, leaving large differential delays and
 Doppler shifts at the satellite. In conventional orthogonal frequency
@@ -66,24 +66,24 @@ inter-carrier interference, respectively, degrading joint activity detection
 and channel estimation (JADCE). To address this challenge, we propose a
 multi-frame affine frequency division multiplexing (AFDM) transmission
 scheme. Specifically, AFDM compactly represents the doubly dispersive
-satellite channel. Since the delay--Doppler channel varies slowly over a
-block, multi-frame pilots provide additional observations without increasing
-the number of unknown channel coefficients. We develop a geometry-aided
+channel and accommodates large delays and Doppler shifts with low
+modulation complexity. Under a slowly varying delay--Doppler channel,
+multi-frame pilots provide additional observations with unknown inter-frame
+phases without increasing channel coefficients. We develop a geometry-aided
 generative-prior message passing (GAGP-MP) algorithm for JADCE from these
 observations. For channel estimation, fractional delays and Doppler shifts
-spread channel energy across multiple cyclic diagonals, degrading grid-based
-sparse recovery. We therefore learn a score-based generative prior directly
-from effective channel samples to capture this leakage. We further fuse
-features of the AFDM channel matrix with spatial-temporal features to
-exploit correlations due to satellite motion and array geometry. For
-activity detection, GAGP-MP uses the geometric coupling between the array
-response and the satellite Doppler shift to distinguish each device's pilot
-signal from residual interference and noise. We approximate the activity
-likelihood on a coarse delay--Doppler grid and show that reliable detection
-remains possible even when grid mismatch limits channel reconstruction
-accuracy. Iterative message passing jointly updates channel estimates and
-activity probabilities. Numerical simulations illustrate the effectiveness
-of GAGP-MP.
+cause energy leakage and grid mismatch, degrading grid-based sparse
+recovery. GAGP-MP therefore learns a score-based generative prior directly
+from effective channel samples, fusing AFDM and spatial-temporal features to
+exploit correlations from satellite motion and array geometry. For activity
+detection, however, we show that a coarse grid suffices for reliable
+detection even when grid mismatch degrades channel estimation. GAGP-MP
+accordingly evaluates the joint activity and phase likelihood on such a
+grid, pairing each direction with its satellite Doppler shift to reduce the
+hypothesis space. Iterative message passing jointly updates channel
+estimates, activity probabilities, and inter-frame phases. Simulations
+demonstrate the effectiveness of the proposed GAGP-MP scheme in channel
+estimation, activity detection, and computational efficiency.
 \end{abstract}
 \begin{IEEEkeywords}
 Affine frequency division multiplexing, grant-free
@@ -105,7 +105,7 @@ $\vect(\cdot)$ stacks matrix columns, and $\I_n$ is the $n\times n$ identity mat
 \input{sections/06_simulation_results}
 \input{sections/07_conclusion}
 
-\IEEEtriggeratref{32}
+\IEEEtriggeratref{23}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}
