@@ -1,350 +1,362 @@
-\section{Geometry-Aided Joint Denoising}
+\section{Geometry-Aided Channel Estimation and Activity Detection}
 \label{sec:learning}
 
 The direction cosine $\mu_{z,k}$ determines both the phase progression
-along the array and the Doppler shift due to satellite motion. We use
-this relation in two ways. For channel estimation, it identifies
-samples at different antennas and times that have similar phases.
-For activity detection, it specifies the Doppler shift associated with
-each candidate direction in the received pilots. Fig.~\ref{fig:learned-receiver}
-shows how these estimates enter the message updates of the proposed
-geometry-aided generative-prior message passing (GAGP-MP) algorithm.
+along the array and the Doppler shift due to satellite motion. This
+relation serves two purposes in the proposed geometry-aided
+generative-prior message passing (GAGP-MP) algorithm. In the denoiser,
+it identifies samples at different antennas and times with similar
+phases. In the received pilots, it associates each candidate array
+response with a Doppler shift. Fig.~\ref{fig:learned-receiver} shows
+how these estimates enter the message exchange.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{gagp_receiver.pdf}
-\caption{GAGP-MP receiver. The right panel shows the joint denoiser after the first phase refinement.
-The channel estimates at iteration $i$ give the residuals used to compute $p_k^{(i+1)}$.
-Before refinement and for $Q=1$, activity is estimated from $\mathbf R_k$.}
+\caption{GAGP-MP receiver. In (a), the linear estimator and the joint
+denoiser exchange Gaussian messages. The activity and phase updates
+(dashed arrows) use the received pilots and, from the second
+iteration onward, the preceding channel moments.}
 \label{fig:learned-receiver}
 \end{figure*}
 
-\subsection{Conditional Channel Estimation}
+\subsection{Channel Denoising}
 \label{sec:score-denoising}
 \label{sec:channel-learning}
 
-\subsubsection{Generative Channel Prior}
+\subsubsection{Learning the Mean and Variance}
 For an active device, stack the real and imaginary parts of
 $\vect(\mathbf H_k)$ and $\vect(\mathbf R_k)$ into $\mathbf h$ and
-$\mathbf r$, respectively. In these coordinates,
-\eqref{eq:pseudo-awgn} becomes
+$\mathbf r$, respectively. In these coordinates, \eqref{eq:pseudo-awgn}
+becomes
 \begin{equation}
- \mathbf r=\mathbf h+\sqrt{v/2}\,\bm\epsilon,\qquad
- \bm\epsilon\sim\mathcal N(\mathbf0,\I_{2D}).
+ \mathbf r=\mathbf h+\sqrt w\,\bm\epsilon,\qquad
+ \bm\epsilon\sim\mathcal N(\mathbf0,\I_{2D}),\qquad w=v/2 .
  \label{eq:training-query}
 \end{equation}
-By Tweedie's formula~\cite{efron2011,dytso2023}, the conditional mean
-is determined by the score of the noisy channel density,
-\begin{equation}
+Let $p_v$ denote the density of $\mathbf r$ at noise variance $v$.
+For channels with finite second moment, differentiating the
+Gaussian density in \eqref{eq:training-query} gives
+\cite{efron2011,dytso2023,cai2026}
+\begin{align}
  \E[\mathbf h\mid\mathbf r,v]
- =\mathbf r+\frac v2\nabla_{\mathbf r}\log p_{1,v}(\mathbf r),
- \label{eq:tweedie-mean}
-\end{equation}
-where $p_{1,v}$ is expressed in real coordinates. We represent the
-conditional mean by a network $\mathbf h_\theta(\mathbf r,v)$.
-Its implied score is $2(\mathbf h_\theta-\mathbf r)/v$.
-The conditional Gaussian score $2(\mathbf h-\mathbf r)/v$ has
-expectation $\nabla_{\mathbf r}\log p_{1,v}(\mathbf r)$ given
-$\mathbf r$ and $v$. Denoising score matching~\cite{vincent2011}
-with weight $v/(4D)$ therefore gives the loss
+ &=\mathbf r+w\nabla_{\mathbf r}\log p_v(\mathbf r),
+ \label{eq:tweedie-mean}\\
+ \operatorname{Cov}(\mathbf h\mid\mathbf r,v)
+ &=w\I_{2D}+w^2\nabla_{\mathbf r}^2\log p_v(\mathbf r).
+ \label{eq:tweedie-covariance}
+\end{align}
+The trace in real coordinates is the sum of the $D$ complex
+variances. Thus the moments in \eqref{eq:conditional-mean}
+and \eqref{eq:conditional-channel-variance} require the score and
+only the trace of its derivative.
+
+We learn the conditional mean $\mathbf h_\theta(\mathbf r,v)$,
+whose implied score is $(\mathbf h_\theta-\mathbf r)/w$.
+Since $(\mathbf h-\mathbf r)/w$ has conditional expectation
+$\nabla_{\mathbf r}\log p_v(\mathbf r)$, denoising score matching
+with weight $w/(2D)$~\cite{vincent2011,cai2026} gives
 \begin{equation}
- \mathcal L_{\rm ch}(\theta)=
- \E\left[\frac{\norm{\mathbf h_\theta(\mathbf r,v)-\mathbf h}^2}{Dv}\right],
+ \mathcal L_1(\theta)=
+ \E\left[\frac{\|\mathbf h_\theta(\mathbf r,v)-\mathbf h\|^2}{Dv}\right].
  \label{eq:first-loss}
 \end{equation}
-where the expectation is over training channels, noise levels, and
-Gaussian noise. Converting the network output back to complex
-coefficients gives $\mathbf H_k^{\rm post}$.
-
-\subsubsection{Space--Time Structure}
-A fractional delay or Doppler shift spreads the energy of a path
-over neighboring DAFT coefficients. We filter each antenna matrix
-along cyclic diagonals and at adjacent positions~\cite{bemani2022}.
-Complex correlations between antennas determine how much each
-antenna contributes to the others. The time-domain representation
-reveals a further dependence across antennas and samples.
-
-Let $\mathbf C_m$ be the transpose of antenna block $m$ of
-$\mathbf R_k$. For each lag $d=0,\ldots,N-1$, the time-domain
-coefficients are
+The expectation includes the active channel, noise level, and
+Gaussian perturbation. We fix the trained mean network and train
+a second network $\mathbf s_\psi(\mathbf r,v)\in\mathbb R^{2D}$
+using the trace loss adapted from~\cite{cai2026}. With
+$\bar s_\psi=(2D)^{-1}\sum_{j=1}^{2D}s_{\psi,j}$, the loss is
 \begin{equation}
- b_{mtd}=[\mathbf F_{\rm A}^{\mathsf H}\mathbf C_m
+ \mathcal L_2(\psi)=
+ \E\left[\left(1+w\bar s_\psi-
+       \frac{\|\mathbf h_\theta-\mathbf h\|^2}{Dv}\right)^2\right].
+ \label{eq:second-loss}
+\end{equation}
+The variance estimate per complex coefficient is
+\begin{equation}
+ \tau_\psi^{\rm post}(\mathbf r,v)=v(1+w\bar s_\psi).
+ \label{eq:variance-readout}
+\end{equation}
+At the population minimum of \eqref{eq:second-loss} over all
+functions, $D\tau_\psi^{\rm post}$ equals the conditional mean-squared
+error of $\mathbf h_\theta$. It equals the trace in
+\eqref{eq:tweedie-covariance} plus the squared error of
+$\mathbf h_\theta$ relative to the exact conditional mean.
+
+At reception, both networks take $(\mathbf r,v)$ as input.
+The complex form of $\mathbf h_\theta$ gives the candidate
+$\mathbf H_k^{\rm post}$. From $\mathbf s_\psi$ we obtain
+$\tau_k^{\rm post}$ by \eqref{eq:variance-readout}. We average these
+values over the devices and use $\max\{\tau_{\min},K^{-1}\sum_k\tau_k^{\rm post}\}$
+as the candidate variance in \eqref{eq:site-update}. Here
+$\tau_{\min}>0$ is a variance floor.
+
+\subsubsection{DAFT Features}
+We use a preconditioned mean estimator~\cite{karras2022},
+\begin{equation}
+ \mathbf h_\theta(\mathbf r,v)=\frac{\mathbf r}{1+v}
+ +\sqrt{\frac{v}{2(1+v)}}\,\mathbf u_\theta
+       \left(\sqrt{\frac{2}{1+v}}\,\mathbf r,v\right).
+ \label{eq:mean-network}
+\end{equation}
+For antenna $m$, we transpose the corresponding block of
+$\mathbf R_k$ and scale it by $\sqrt{2/(1+v)}$ to obtain
+$\mathbf Z_m$. Its rows and columns index DAFT outputs and inputs,
+respectively. Fractional delays or Doppler
+shifts can spread a path over several cyclic diagonals~\cite{bemani2022,huang2026}.
+Let $[\mathbf C_2]_{rn}=e^{\mathrm j2\pi c_2(r^2-n^2)}$.
+We remove the quadratic phase due to $c_2$ and apply a shared
+complex filter to the antenna matrices,
+\begin{equation}
+ T_{m,rn}=\sum_{(a,b)\in\mathcal D}
+ W_{ab}[\mathbf C_2\odot\mathbf Z_m]_{r+a,n+b}.
+ \label{eq:diagonal-filter}
+\end{equation}
+Here $\odot$ denotes elementwise multiplication and the indices
+are taken modulo $N$. The set $\mathcal D$ contains shifts
+$(a,a)$ along a diagonal for $a\in\{0,\pm1,\pm2,\pm4\}$ and
+$(0,\pm1)$ across it. We restore the phase
+after applying the nonlinearity $z\mapsto z/\sqrt{1+|z|^2}$ by
+multiplying each output by $[\mathbf C_2]_{rn}^*$, where $*$ denotes
+complex conjugation.
+
+A common array response also induces correlations across antennas.
+Shared complex $3\times3$ convolutions produce query and value
+matrices $\mathbf Q_c,\mathbf V_c\in\mathbb C^{M\times N^2}$,
+one row per antenna. We normalize the query rows before forming their Gram matrix.
+The complex correlations $\mathbf C_c=\mathbf Q_c\mathbf Q_c^{\mathsf H}$
+determine both the strength and phase of the mixing coefficients.
+The output is $(\mathbf W_c\odot\mathbf C_c)\mathbf V_c$ with
+$[\mathbf W_c]_{mm}=0$ and
+\begin{equation}
+ [\mathbf W_c]_{mn}=
+ \frac{\exp(4|[\mathbf C_c]_{mn}|^2)}
+      {\sum_{j\ne m}\exp(4|[\mathbf C_c]_{mj}|^2)},\qquad n\ne m .
+ \label{eq:antenna-mixing}
+\end{equation}
+A $1\times1$ convolution combines the real and imaginary parts
+from two such heads and two diagonal filters.
+
+\subsubsection{Space--Time Features}
+To expose the structure due to satellite motion, we transform each
+$\mathbf Z_m$ to the time domain and group entries by cyclic lag
+$d=0,\ldots,N-1$,
+\begin{equation}
+ b_{mtd}=[\mathbf F_{\rm A}^{\mathsf H}\mathbf Z_m
              \mathbf F_{\rm A}]_{t,(t-d)\bmod N}.
  \label{eq:circular-delay}
 \end{equation}
 The fractional-delay operator in Section~\ref{sec:transmission-scheme}
-is circulant. For a given path and delay $d$, its entries in
-\eqref{eq:circular-delay} are therefore independent of $t$ before
-Doppler modulation. For fixed $n_y$, \eqref{eq:upa} and
-\eqref{eq:path-operator-system} give the following phase factor
-due to the array and satellite motion, up to a constant phase,
+is circulant. For one path and a fixed lag, its entries are therefore
+independent of $t$ before Doppler modulation. For fixed $n_y$,
+\eqref{eq:upa} and \eqref{eq:path-operator-system} give the following phase
+variation across $(n_z,t)$ due to the array and satellite motion,
 \begin{equation}
- e^{\mathrm j2\pi\mu_{z,k}\rho_i},\qquad
- \rho_i=\frac{n_zd_z-v_{\rm s}tT_s}{\lambda},\quad i=(n_z,t).
+ e^{\mathrm j2\pi\mu_{z,k}x_i},\qquad
+ x_i=\frac{n_zd_z-v_{\rm s}tT_s}{\lambda},\quad i=(n_z,t).
  \label{eq:space-time-position}
 \end{equation}
-Thus samples with similar $\rho_i$ have similar satellite-induced
-phases even when they come from different antennas.
+Samples with similar $x_i$ have similar satellite-induced phases
+even when they come from different antennas.
 
-To construct a basis independent of the unknown direction, we
-average the phase products over a uniform direction cosine on
-$[-1,1]$~\cite{sun2021ris}. The resulting reference matrix has entries
+To obtain a basis independent of the device direction, we use
+a uniform reference distribution for the direction cosine on
+$[-1,1]$. Averaging the phase products as in spatial correlation
+models~\cite{sun2021ris} gives
 \begin{equation}
- [\mathbf K]_{ij}=\frac12\int_{-1}^1
- e^{\mathrm j2\pi u(\rho_i-\rho_j)}\,du
- =\operatorname{sinc}\!\left(2(\rho_i-\rho_j)\right),
+ [\mathbf K]_{ij}=\operatorname{sinc}\!\left(2(x_i-x_j)\right),
  \label{eq:space-time-kernel}
 \end{equation}
 where $\operatorname{sinc}(x)=\sin(\pi x)/(\pi x)$ with value one
-at zero. For each $(n_y,d)$, we expand the $M_zN$ samples in
-\eqref{eq:circular-delay} in a complete orthonormal eigenbasis of
-$\mathbf K$. The time index $t$ spans the $N$ samples of a single frame.
+at zero. We expand the $M_zN$ samples for each $(n_y,d)$ in the
+complete orthonormal eigenbasis of $\mathbf K$, ordered by
+nonincreasing eigenvalue. 
 
-The network applies this transform to $\sqrt{2/(1+v)}\,\mathbf R_k$
-in normalized channel units. Two convolutions over $(n_y,d)$
-estimate a residual for each expansion coefficient. We add the
-residual to the coefficient and weight the sum for each mode by a sigmoid
-function of features computed from $\log v$. Inverting the expansion and
-\eqref{eq:circular-delay} returns the features to the DAFT domain.
-A $1\times1$ convolution maps their real and imaginary parts to the
-dimension of the DAFT features. We add the two sets of features
-before the first residual block of a multiscale network~\cite{lin2017,song2019}.
+Two $3\times3$ convolutions over $(n_y,d)$ with a SiLU activation
+between them predict a residual from the real and imaginary parts.
+We add this residual to the coefficients and scale each mode by
+a sigmoid gate driven by $\log v$. Inverting the expansion
+and \eqref{eq:circular-delay} returns the features to the DAFT
+domain. A $1\times1$ convolution maps them to the width of the DAFT
+features. We add both feature sets to the input features from local
+and across-antenna convolutions before the first residual block of
+the multiscale network~\cite{lin2017,song2019}. The variance network takes $v$ and the real and imaginary parts
+of $\mathbf R_k$ directly.
 
-\subsubsection{Conditional Variance}
-\label{sec:conditional-error}
-The derivative of the conditional mean in Gaussian noise satisfies
-\cite{dytso2023}
-\begin{equation}
- \operatorname{Cov}(\mathbf h\mid\mathbf r,v)
- =\frac v2\frac{\partial\E[\mathbf h\mid\mathbf r,v]}{\partial\mathbf r^{\mathsf T}}.
- \label{eq:tweedie-covariance}
-\end{equation}
-The real covariance trace equals the sum of the $D$ complex
-variances. To estimate this trace from the same network, draw a
-vector $\boldsymbol\delta$ with independent equiprobable entries
-$\pm\sqrt{v/2}$. For any fixed Jacobian $\mathbf J$,
-$\E[\boldsymbol\delta^{\mathsf T}\mathbf J
-\boldsymbol\delta]=(v/2)\tr(\mathbf J)$.
-We fix the signs for each device across iterations. A central
-difference at fixed $v$ gives the following Monte Carlo estimate
-of the variance per complex coefficient~\cite{metzler2016},
-\begin{equation}
- \widehat\tau_k=\boldsymbol\delta^{\mathsf T}
- \frac{\mathbf h_\theta(\mathbf r+\varepsilon\boldsymbol\delta,v)
-      -\mathbf h_\theta(\mathbf r-\varepsilon\boldsymbol\delta,v)}
- {2\varepsilon D}.
- \label{eq:derivative-trace}
-\end{equation}
-Averaging $\widehat\tau_k$ over devices approximates
-\eqref{eq:conditional-channel-variance} through the derivative
-of the learned mean. Section~\ref{sec:schedule} specifies when
-this estimate yields a valid Gaussian site.
-
-\subsection{Activity Detection}
+\subsection{Activity Detection from the Received Pilots}
 \label{sec:density-ratio}
 
-For activity detection, we approximate the active signal by its
-dominant path. For a candidate response $\mathbf d$ with unit gain,
-let $\mathbf z=a\mathbf d+\mathbf w$ under activity and
-$\mathbf z=\mathbf w$ under inactivity. We model the gain
-$a\sim\CN(0,\gamma)$ and the disturbance
-$\mathbf w\sim\CN(\mathbf0,\omega\I)$ as independent. Integrating
-out $a$ gives the active covariance
-$\omega\I+\gamma\mathbf d\mathbf d^{\mathsf H}$. The matrix inversion
-and determinant lemmas then yield the log likelihood ratio
+\subsubsection{Direction and Doppler Shift}
+Let $\widehat{\mathbf Y}_k$ denote the predicted contribution of
+device $k$ from the preceding iteration, initialized to zero.
+The overall residual and the observations after cancellation of
+the other devices are
 \begin{equation}
- f_\omega(\mathbf z,\mathbf d)=
- \frac{\gamma|\mathbf d^{\mathsf H}\mathbf z|^2}
- {\omega(\omega+\gamma\norm{\mathbf d}^2)}
- -\log\!\left(1+\frac{\gamma\norm{\mathbf d}^2}{\omega}\right).
- \label{eq:path-llr}
-\end{equation}
-For equally likely candidates, we average $\exp(f_\omega)$ over
-the candidates and take the logarithm. We apply this calculation first to the pseudo-observation
-and then to the received pilots after interference cancellation.
-
-\subsubsection{Detection from the Pseudo-Observation}
-Before the first phase refinement, and throughout reception for
-$Q=1$, we use $\mathbf z=\vect(\mathbf R_k)$ and $\omega=v$.
-Let $\mathbf G_g=\mathbf G(d_g,\nu_g;N_{\rm CPP})$ denote the response
-at point $g$ of a delay--Doppler grid of size $G$, and let
-$\mathbf a^{(j)}$ be the $j$th of $B$ candidate array responses.
-By \eqref{eq:channel}, $\mathbf d_{gj}=\mathbf a^{(j)}\otimes
-\vect(\mathbf G_g^{\mathsf T})$. Since $\mathbf G_g$ is unitary,
-$\norm{\mathbf d_{gj}}^2=MN$. We set $\gamma/N$ equal to the nominal
-power per channel coefficient of the dominant path.
-The common norm allows us to factor the determinant term out of
-the sum in the marginal likelihood ratio, giving
-\begin{align}
- u_{gj}&=\frac{\gamma|\mathbf d_{gj}^{\mathsf H}\mathbf z|^2}
-                   {v(v+\gamma MN)},\label{eq:grid-exponent}\\
- \ell_G(\mathbf R_k,v)
- &=\log\frac{\displaystyle\sum_{g=1}^G\sum_{j=1}^B e^{u_{gj}}}
-               {GB(1+\gamma MN/v)}.
- \label{eq:grid-llr}
-\end{align}
-
-We first correlate each antenna block $\mathbf R_{km}$ of
-$\mathbf R_k$ with the $G$ path responses. With
-$[\mathbf c_g]_m=\tr(\mathbf G_g^*\mathbf R_{km})$, where $*$ denotes
-elementwise conjugation, we have
-$\mathbf d_{gj}^{\mathsf H}\mathbf z=(\mathbf a^{(j)})^{\mathsf H}\mathbf c_g$.
-We evaluate the $B$ array correlations only at the $L$ points with
-the largest $\norm{\mathbf c_g}^2$, indexed by $\mathcal I_L$.
-Replacing each omitted $e^{u_{gj}}$ by its lower bound of one gives
-\begin{equation}
- \ell_L(\mathbf R_k,v)=
- \log\frac{(G-L)B+\displaystyle\sum_{g\in\mathcal I_L}
-                 \sum_{j=1}^B e^{u_{gj}}}{GB(1+\gamma MN/v)}.
- \label{eq:grid-screened}
-\end{equation}
-Substitution into \eqref{eq:local-activity} gives
-\begin{equation}
- p_k=\sigmoid\!\left(\logit p+\ell_L(\mathbf R_k,v)\right),
- \label{eq:activity-probability}
-\end{equation}
-where $\logit p=\log[p/(1-p)]$ and $\sigmoid x=(1+e^{-x})^{-1}$.
-
-\subsubsection{Detection from the Received Pilots}
-The linear estimator forms $\mathbf R_k$ at a single phase estimate
-$\widehat\beta_k$. An error in this estimate can reduce the coherent
-sum across frames. Once the receiver has estimates of the interfering
-signals, it can return to the individual frames and average the
-likelihood over the unknown phase increment. Using the soft channel
-estimates in \eqref{eq:mixture}, we form
-\begin{equation}
- \begin{aligned}
- \mathbf Z_k&=\overline{\mathbf A}_k\mathbf X_{k,\mathsf B}^{\rm post},
- &\mathbf E&=\mathbf Y-\sum_j\mathbf Z_j,\\
- \mathbf V_k&=\mathbf E+\mathbf Z_k
-             =\mathbf Y-\sum_{j\ne k}\mathbf Z_j .
- \end{aligned}
+ \mathbf E=\mathbf Y-\sum_j\widehat{\mathbf Y}_j,\qquad
+ \mathbf V_k=\mathbf E+\widehat{\mathbf Y}_k .
  \label{eq:pilot-residual}
 \end{equation}
-Thus $\mathbf V_k\in\mathbb C^{Q\times MN}$ retains the signal
-of device $k$ even when $p_k$ is small.
+Each row of $\mathbf V_k$ retains one frame of the desired signal.
+Write $\mathbf V_{kq}$ and $\mathbf E_q$ for the corresponding rows
+of $\mathbf V_k$ and $\mathbf E$ reshaped into $M\times N$ arrays
+as in Section~\ref{sec:system}.
 
-For the pilot residual, we sample $C$ directions in the visible
-region. Let $\widetilde{\mathbf a}^{(j)}$ denote the array response
-in direction $j$ and $\widetilde\mu_{z,j}$ its direction cosine
-along the $z$-axis. We associate this response with the satellite
-Doppler shift $\widetilde\nu_j=-v_{\rm s}\widetilde\mu_{z,j}/\lambda$
-within each frame. By the periodicity of \eqref{eq:continuous-waveform},
-we need only sample delays modulo $N$. For each of $J$ such delays
-$d_n$ and a phase increment $\beta$, the unit-gain response is
+We sample $B$ directions in the visible region. Direction $b$
+specifies an array response $\widetilde{\mathbf a}_b$ of squared norm $M$ and
+a within-frame Doppler shift $\widetilde\nu_b=-v_{\rm s}\widetilde\mu_{z,b}/\lambda$.
+Since $\varphi_n$ is periodic, we sample $J$ delays $d_j$ in
+$[0,N)$ in units of $T_s$. For fixed $(k,b,j)$, the unit-gain pilot response is
 \begin{equation}
- \begin{aligned}
- \mathbf H^{(n,j)}&=(\widetilde{\mathbf a}^{(j)})^{\mathsf T}\otimes
- \mathbf G(d_n,\widetilde\nu_j;N_{\rm CPP})^{\mathsf T},\\
- \mathbf d_{knj}(\beta)&=\vect\!\left(
- \diag\{e^{\mathrm jq\beta}\}_{q=0}^{Q-1}\mathbf P_k\mathbf H^{(n,j)}
- \right).
- \end{aligned}
+ \mathbf x_q=\mathbf G(d_j,\widetilde\nu_b;0)\mathbf p_{qk},\qquad
+ \|\mathbf x_q\|^2=E_p .
  \label{eq:paired-response}
 \end{equation}
-Since $\mathbf G$ preserves the energy of each pilot,
-$\norm{\mathbf d_{knj}(\beta)}^2=QME_p$. A Doppler mismatch of
-$\Delta\nu$ accumulates a phase error of $2\pi q T_{\rm frame}\Delta\nu$
-by frame $q$. We therefore search a uniform grid $\mathcal B$ of
-$B_0$ phase increments over one period independently of the
-within-frame Doppler grid.
+The constant phase due to the prefix is absorbed into the gain.
+Within one frame the phase error due to a frequency mismatch
+$\Delta\nu$ is at most $2\pi(N-1)T_s|\Delta\nu|$ relative to the
+first useful sample. Between frames it grows by
+$2\pi T_{\rm frame}\Delta\nu$ per frame. We therefore allow a
+separate set of phase increments $\beta_h=2\pi h/B_0$,
+$0\le h<B_0$, modulo $2\pi$.
 
-Approximating the residual interference and noise by a white
-Gaussian vector of variance $\omega$ per entry, we obtain
-\begin{align}
- F_k(\beta)&=\log\!\left(\frac{1}{JC}\sum_{n,j}
- \exp f_\omega\bigl(\vect(\mathbf V_k),\mathbf d_{knj}(\beta)\bigr)\right),
- \label{eq:phase-score}\\
- \overline F_k&=\log\!\left(\frac1{B_0}\sum_{\beta\in\mathcal B}
- e^{F_k(\beta)}\right).
+\subsubsection{Joint Likelihood of Activity and Phase}
+For direction $b$ we project the observations onto $\widetilde{\mathbf a}_b$
+and estimate the residual variance in that direction,
+\begin{equation}
+ \mathbf y_{bq}=\frac{(\widetilde{\mathbf a}_b^{\mathsf H}\mathbf V_{kq})^{\mathsf T}}{\sqrt M},
+ \quad
+ v_b=\max\left\{\sigma_n^2,
+ \frac{\sum_q\|\widetilde{\mathbf a}_b^{\mathsf H}\mathbf E_q\|^2}{MQN}\right\}.
+ \label{eq:projected-residual}
+\end{equation}
+To test for activity, we approximate the paths by a common
+within-frame response. For a given $(b,j,h)$ we use
+\begin{equation}
+ \mathbf y_{bq}=\alpha_k\sqrt M\,\mathbf x_q e^{\mathrm jq\beta_h}g
+               +\mathbf n_q ,
+ \label{eq:local-pilot}
+\end{equation}
+with independent $\mathbf n_q\sim\CN(\mathbf0,v_b\I_N)$ and
+$g\sim\CN(0,\gamma)$ independent of the disturbance. The gain variance
+$\gamma=\sum_\ell\gamma_\ell$ sums the normalized nominal powers
+$\gamma_\ell$ of the paths. 
+
+For fixed $v_b$, stack the projected frames and divide by $\sqrt{v_b}$.
+The inactive covariance becomes $\I_{QN}$. Under activity the
+covariance is $\I_{QN}+\gamma\mathbf d_h\mathbf d_h^{\mathsf H}$,
+where $\mathbf d_h$ stacks
+$\sqrt{M/v_b}\,e^{\mathrm jq\beta_h}\mathbf x_q$. Define
+\begin{equation}
+ c_q=\sqrt{M}\,\mathbf x_q^{\mathsf H}\mathbf y_{bq}/v_b,\qquad
+ e_q=M\|\mathbf p_{qk}\|^2/v_b .
+ \label{eq:matched-pilots}
+\end{equation}
+The matrix inversion and determinant lemmas give the log likelihood
+ratio of activity to inactivity,
+\begin{equation}
+ \ell_{kbjh}=
+ \frac{\gamma|\sum_q c_q e^{-\mathrm jq\beta_h}|^2}
+      {1+\gamma\sum_q e_q}
+ -\log\left(1+\gamma\sum_q e_q\right).
+ \label{eq:path-llr}
+\end{equation}
+Thus one fast Fourier transform (FFT) evaluates all phase hypotheses
+for each $(k,b,j)$.
+
+To combine directions, we use an auxiliary model in which the
+joint density factors across directions for each hypothesis.
+Under activity, only the factor for the selected direction
+changes. All other factors cancel in the likelihood ratio.
+With uniform priors on the mutually exclusive direction, delay, and phase
+hypotheses, the ratios for a given phase and for activity are
+\begin{equation}
+ \Lambda_{kh}=\frac1{BJ}\sum_{b,j}e^{\ell_{kbjh}},\qquad
+ \Lambda_k=\frac1{B_0}\sum_h\Lambda_{kh}.
  \label{eq:phase-average}
-\end{align}
-The resulting activity probability
-$\widetilde p_k=\sigmoid(\logit p+\overline F_k)$ determines
-the update of $p_k$ for the next iteration.
-Both \eqref{eq:activity-probability} and \eqref{eq:phase-average}
-use the same received pilots. We therefore replace the estimate
-from the pseudo-observation when the residual becomes available.
-Section~\ref{sec:schedule} gives the update rule.
+\end{equation}
+Bayes' rule gives the new probability of activity and the phase
+probabilities conditional on activity,
+\begin{equation}
+ \widetilde p_k=\frac{\rho\Lambda_k}{1-\rho+\rho\Lambda_k},
+ \qquad
+ \pi_{kh}=\frac{\Lambda_{kh}}{\sum_{h'}\Lambda_{kh'}} .
+ \label{eq:joint-evidence}
+\end{equation}
+The projections can be correlated, and $v_b$ is estimated
+from the residual. Thus \eqref{eq:joint-evidence}
+is an approximation to the physical posterior. Each iteration uses
+the original prior $\rho$ because the observations are reused.
+For $Q=1$, all phase hypotheses coincide and only the activity
+update is needed.
 
 \subsection{Effect of Grid Mismatch}
 \label{sec:grid-mismatch}
 
-To quantify the effect of using a coarse grid, we compare activity
-detection and channel estimation under the same single-path prior
-in the local model \eqref{eq:pseudo-awgn}.
+A coarse grid can provide evidence of activity even when the best
+grid point represents only part of the signal. To isolate this
+distinction, consider a single path in the white Gaussian model
+\eqref{eq:pseudo-awgn} with a prescribed variance $v$. Let
+$\mathbf z=\vect(\mathbf R_k)$ and consider a fixed dictionary
+$\{\mathbf d_i\}_{i=1}^S\subset\mathbb C^D$ of unit-gain channels
+of squared norm $a$. The unit-gain versions of \eqref{eq:channel} have
+$a=MN$. Assign equal probability to each vector under activity
+and a gain distributed as $\CN(0,\gamma)$. The same rank-one
+calculation as in \eqref{eq:path-llr} gives
+\begin{equation}
+ u_i=\frac{\gamma|\mathbf d_i^{\mathsf H}\mathbf z|^2}
+                   {v(v+\gamma a)},\qquad
+ \Lambda_{\rm g}=\frac{\sum_{i=1}^{S}\exp(u_i)}{S(1+\gamma a/v)}.
+ \label{eq:comparison-likelihood}
+\end{equation}
+For a grid likelihood ratio $\Lambda_{\rm g}$ the activity
+probability is
+\begin{equation}
+ p_{\rm g}=\frac{\rho\Lambda_{\rm g}}{1-\rho+\rho\Lambda_{\rm g}}.
+ \label{eq:activity-probability}
+\end{equation}
 
 \begin{proposition}
 \label{prop:grid-activity}
-Consider \eqref{eq:pseudo-awgn} with a fixed finite grid,
-$0<p<1$, and $\gamma>0$. Set $L=G$ in
-\eqref{eq:activity-probability} and let
-$\widehat{\mathbf x}_G$ be the posterior mean of the effective channel
-vector under the same single-path model. For a fixed nonzero active
-channel $\mathbf x=\vect(\mathbf H)$, define
+Let $0<\rho<1$, $\gamma>0$, and $a>0$. Under inactivity,
+$p_{\rm g}$ converges in probability to zero as $v\to0$.
+For a fixed nonzero active channel $\mathbf x$, define
 \begin{equation}
- \xi(\mathbf x)=
- \max_{g,j}\frac{|\mathbf d_{gj}^{\mathsf H}\mathbf x|^2}
- {MN\norm{\mathbf x}^2}.
+ \xi(\mathbf x)=\max_i\frac{|\mathbf d_i^{\mathsf H}\mathbf x|^2}
+                               {a\|\mathbf x\|^2}.
  \label{eq:grid-fraction}
 \end{equation}
-As $v\to0$, $p_k$ converges in probability to zero for an inactive
-device and to one for an active device with $\xi(\mathbf x)>0$.
-In the latter case, if the maximizing pair is unique, then
+If $\xi(\mathbf x)>0$, then $p_{\rm g}$ converges in probability to
+one. If the maximizer is also unique, the posterior mean
+$\widehat{\mathbf x}_{\rm g}$ under this grid model satisfies
 \begin{equation}
- \frac{\norm{\widehat{\mathbf x}_G-\mathbf x}^2}{\norm{\mathbf x}^2}
+ \frac{\|\widehat{\mathbf x}_{\rm g}-\mathbf x\|^2}{\|\mathbf x\|^2}
  \xrightarrow{\mathsf P}1-\xi(\mathbf x).
  \label{eq:grid-projection-error}
 \end{equation}
 \end{proposition}
 
 \begin{IEEEproof}
-Let $u_{\max}=\max_{g,j}u_{gj}$. Bounding the numerator in
-\eqref{eq:grid-llr} between $e^{u_{\max}}$ and $GB e^{u_{\max}}$
-gives
-\begin{equation*}
- u_{\max}-\log(GB)\leq \ell_G+\log(1+\gamma MN/v)\leq u_{\max}.
-\end{equation*}
-For an inactive device, $\mathbf z=\sqrt v\,\mathbf w$ with
+For $u_{\max}=\max_i u_i$, the log of the average of $\exp(u_i)$
+lies between $u_{\max}-\log S$ and $u_{\max}$. Under inactivity,
+$\mathbf z=\sqrt v\,\mathbf w$ with
 $\mathbf w\sim\CN(\mathbf0,\I_D)$, so $u_{\max}$ is bounded in
-probability as $v\to0$, whereas $\log(1+\gamma MN/v)$ diverges.
-For an active device, $\mathbf z=\mathbf x+\sqrt v\,\mathbf w$ and
-$v u_{\max}\xrightarrow{\mathsf P}\xi(\mathbf x)\norm{\mathbf x}^2$.
-Since $v\log(1+\gamma MN/v)\to0$, the two limits of $p_k$ follow.
+probability while $\log(1+\gamma a/v)$ diverges. Under activity,
+$\mathbf z=\mathbf x+\sqrt v\,\mathbf w$ and
+$v u_{\max}\xrightarrow{\mathsf P}\xi(\mathbf x)\|\mathbf x\|^2$.
+Since $v\log(1+\gamma a/v)\to0$, both detection limits follow.
 
-Conditioned on activity, the posterior weight of pair $(g,j)$ is
-proportional to $e^{u_{gj}}$, and its conditional channel mean is
-$\gamma\mathbf d_{gj}\mathbf d_{gj}^{\mathsf H}\mathbf z/(v+\gamma MN)$.
-For a unique maximizing pair, the difference between its exponent
-and every other exponent tends to infinity in probability.
-Its posterior weight therefore tends to one. Since $p_k$ also tends
-to one, $\widehat{\mathbf x}_G$ converges in probability to the
-orthogonal projection of $\mathbf x$ onto the span of the maximizing
-vector. The squared norm of the projection is
-$\xi(\mathbf x)\norm{\mathbf x}^2$, which gives
+Conditional on activity, the posterior weight of vector $i$ is
+proportional to $\exp(u_i)$ and the corresponding mean is
+$\gamma\mathbf d_i\mathbf d_i^{\mathsf H}\mathbf z/(v+\gamma a)$.
+For a unique maximizer, its exponent exceeds all others by gaps
+that diverge in probability. Its weight tends to one, so the
+channel estimate tends to the orthogonal projection of $\mathbf x$
+onto the span of the maximizing vector. The projection retains a
+fraction $\xi(\mathbf x)$ of the energy, proving
 \eqref{eq:grid-projection-error}.
 \end{IEEEproof}
 
-The limits of $p_k$ in Proposition~\ref{prop:grid-activity} also
-hold for $1\le L<G$ if the array response
-vectors span $\mathbb C^M$. For an inactive device, $\ell_L\leq\ell_G$.
-For an active device with $\xi(\mathbf x)>0$, at least one
-noiseless correlation $(\mathbf a^{(j)})^{\mathsf H}\mathbf c_g$
-is nonzero. By continuity, the largest $\norm{\mathbf c_g}^2$
-converges in probability to a positive value. Its index belongs
-to $\mathcal I_L$, and
-\begin{equation*}
- \max_j |(\mathbf a^{(j)})^{\mathsf H}\mathbf c_g|^2
- \geq \frac{\lambda_{\min}\bigl(\sum_j\mathbf a^{(j)}
-              (\mathbf a^{(j)})^{\mathsf H}\bigr)}{B}\norm{\mathbf c_g}^2.
-\end{equation*}
-The smallest eigenvalue is positive, so the largest retained
-exponent still grows as $1/v$ in probability.
-
-\begin{remark}
-For a channel with $0<\xi(\mathbf x)<1$ and a unique maximizer,
-the activity probability tends to one while the relative squared
-error of the grid estimate remains positive. This distinction
-motivates our use of a coarse grid for activity detection and the
-full pseudo-observation for conditional channel estimation.
-\end{remark}
+For $0<\xi(\mathbf x)<1$ with a unique maximizer, detection
+becomes reliable even though the grid estimate retains a nonzero
+projection error. This distinction motivates using the grid to
+assess activity and the full pseudo-observation to denoise the channel.

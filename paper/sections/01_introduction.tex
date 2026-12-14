@@ -130,7 +130,8 @@ path across frames differ only by a Doppler-induced phase rotation.
 Additional pilot frames thus provide more observations of the same
 path channels without increasing the number of channel coefficients.
 
-\item We develop a generative-prior message-passing (GP-MP) algorithm for
+\item We develop a geometry-aided generative-prior message passing
+(GAGP-MP) algorithm for
 JADCE. \textbf{\textit{For channel estimation,}} we design a score-based
 generative prior that fuses DAFT-domain and spatial-temporal features to
 exploit both the cyclic diagonal structure of the AFDM channel matrix and
@@ -143,23 +144,22 @@ mismatch under a single-path approximation. As the pseudo-observation noise
 variance vanishes, nonzero correlation between the active channel and at
 least one atom of a fixed finite grid suffices for reliable detection,
 even when grid mismatch induces an error floor in channel estimation.
-This weaker resolution requirement motivates the use of a coarse delay--Doppler grid
-to approximate the likelihood under the active hypothesis, reducing the
-computational cost of activity detection. At each iteration, GP-MP
-combines the activity probabilities with the posterior mean and average
-posterior variance of the channel under the active hypothesis.
+We use a coarse grid for the activity likelihood and associate each
+array direction with its satellite Doppler shift. GAGP-MP updates the
+activity probabilities and inter-frame phases from the received pilots
+and the posterior moments of the effective channels.
 
-\item Simulations with $12$ pilot frames show that the channel
-estimation gain of GP-MP over EM-MVSP increases with the
-signal-to-noise ratio (SNR). Compared with EM-MVSP after $12$
-iterations, GP-MP reduces the normalized mean-squared error
-(NMSE) by $0.98$~dB at $0$~dB SNR and by $3.78$~dB at $15$~dB SNR.
-In the lower SNR range from $-6$ to $0$~dB, GP-MP and EM-MVSP
-after eight iterations yield comparable activity error rates (AERs).
+\item With $12$ pilot frames, GAGP-MP reduces the normalized
+mean-squared error (NMSE) by $3.06$ and $5.69$~dB at received
+signal-to-noise ratios (SNRs) of $0$ and $15$~dB, respectively,
+relative to EM-MVSP with $12$ iterations and known relative path
+phases. At $-6$~dB, pairing each direction with its Doppler shift
+reduces the average receiver runtime by $24.5\%$ relative to
+searching the full grid, with an NMSE difference of $0.02$~dB.
 
 \end{enumerate}
 
 Section~\ref{sec:system} presents the multi-frame AFDM input--output model.
-Sections~\ref{sec:algorithm}--\ref{sec:overall} develop GP-MP and analyze
+Sections~\ref{sec:algorithm}--\ref{sec:overall} develop GAGP-MP and analyze
 its complexity. Section~\ref{sec:simulations} reports simulation results,
 and Section~\ref{sec:conclusion} concludes the paper.

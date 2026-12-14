@@ -5,13 +5,17 @@ Fig.~\ref{fig:system-multiframe} illustrates the uplink of a LEO
 satellite GFRA system with $K$ single-antenna terrestrial devices.
 The satellite carries a uniform planar array (UPA) with $M_y$ and $M_z$
 elements along the local $y$- and $z$-axes, respectively, giving
-$M=M_yM_z$ receive antennas. Each device is active with probability
-$p$ independently of the others. Its activity indicator
-$\alpha_k\in\{0,1\}$ remains fixed throughout the transmission block.
+$M=M_yM_z$ receive antennas. Each device transmits with
+probability $p$ independently of the others. Its activity indicator
+$\alpha_k\in\{0,1\}$ remains fixed throughout the block. We denote the
+marginal activity probability available to the receiver by $\rho$.
+For arbitrary blocks, $\rho=p$. For blocks selected to contain at
+least one transmission,
+$\rho=p/[1-(1-p)^K]$.
 
-The active devices start transmitting their AFDM pilots at a common
-scheduled time and share the same time--frequency resources. They
-apply no device-specific delay or Doppler precompensation.
+The active devices share a scheduled access slot and the same
+time--frequency resources. We assume a common transmit time reference
+and no device-specific delay or Doppler precompensation.
 The satellite compensates for the common propagation delay
 $\tau_{\rm c}=d_0/c$, where $d_0$ is the shortest satellite-to-ground
 distance within the beam footprint and $c$ is the speed of light.
@@ -27,9 +31,9 @@ system. The satellite moves along the local negative $z$-axis.}
 
 \subsection{Terrestrial--Satellite Link Model}
 
-Multipath propagation and satellite motion introduce delay and
-Doppler dispersion on the terrestrial--satellite link
-(TSL)~\cite{shen2025,huang2026,li2023}. The small angular spread
+We model the terrestrial--satellite link (TSL) as a superposition
+of delayed and Doppler-shifted paths~\cite{shen2025,huang2026,li2023}.
+The small angular spread
 at the satellite allows us to use one array response vector
 $\mathbf a_k$ for all $L_k$ paths of device $k$~\cite{you2020leo}.
 Over a block of $Q$ frames, we assume approximately constant path
@@ -46,7 +50,8 @@ where $g_{k\ell}$, $\tau_{k\ell}=\widetilde\tau_{k\ell}-\tau_{\rm c}$,
 and $\nu_{k\ell}$ denote the gain, differential delay, and Doppler shift
 of the $\ell$th path, respectively,
 $\widetilde\tau_{k\ell}$ is its propagation delay, $\delta(\cdot)$ is the
-Dirac delta function, and $\mathrm j^2=-1$.
+Dirac delta function, and $\mathrm j^2=-1$. Different paths may share a
+delay~\cite{3gpp38811}.
 The UPA response vector $\mathbf a_k\in\mathbb C^M$ has entries
 \begin{equation}
  [\mathbf a_k]_{n_z+M_zn_y}
@@ -65,7 +70,8 @@ along the negative $z$-axis, the path Doppler shift is~\cite{ren2025,you2020leo}
  =-\frac{v_{\rm s}}{\lambda}\mu_{z,k},
 \end{equation*}
 where $v_{\rm s}=\|\mathbf v_{\rm s}\|$ and $\delta\nu_{k\ell}$
-accounts for device motion. Thus, the same direction cosine
+accounts for device motion.
+The same direction cosine
 $\mu_{z,k}$ determines the satellite Doppler shift and the phase
 difference between adjacent elements along the $z$-axis in
 \eqref{eq:upa}. The satellite knows its velocity and array geometry
@@ -107,7 +113,8 @@ The corresponding discrete affine Fourier transform (DAFT) matrix is
 Let $\Delta f$ denote the subcarrier spacing and $T_s=1/(N\Delta f)$ the
 sampling interval. A chirp-periodic prefix (CPP) of $N_{\rm CPP}$ samples
 is prepended to each frame, with $N_{\rm CPP}T_s\geq\max_{k,\ell}\tau_{k\ell}$
-to cover the maximum differential delay. The resulting frame duration is
+to cover the maximum differential delay. For $N_{\rm CPP}>N$,
+the prefix spans multiple periods. The frame duration is
 $T_{\rm frame}=(N+N_{\rm CPP})T_s$.
 We choose $N$ to be even and $2Nc_1$ to be a positive integer, so that
 the CPP reduces to a cyclic prefix \cite{bemani2022}.
@@ -125,7 +132,7 @@ for $-N_{\rm CPP}\leq\xi<N$, where
 \end{equation}
 Here, $\mathbf F$ is the unitary DFT matrix with entries
 $[\mathbf F]_{m,t}=N^{-1/2}e^{-\mathrm j2\pi mt/N}$.
-This construction gives $\varphi_n(\xi+N)=\varphi_n(\xi)$ and recovers
+Thus $\varphi_n(\xi+N)=\varphi_n(\xi)$, and the waveform recovers
 \eqref{eq:afdm-time-signal} at integer sampling points.
 A delay of $dT_s$ multiplies the $m$th Fourier coefficient by
 $e^{-\mathrm j2\pi md/N}$, yielding the fractional-delay operator
@@ -167,6 +174,8 @@ shift $\nu$, given by
  \label{eq:path-operator-system}
 \end{equation}
 where $t_0T_s$ is the block time of the first sample after CPP removal.
+The DAFT, the fractional delay, and the Doppler modulation are unitary,
+so $\mathbf G^{\mathsf H}\mathbf G=\I_N$.
 
 For $q=0,\ldots,Q-1$, the effective channel in frame $q$ satisfies
 \begin{equation}
@@ -206,17 +215,18 @@ Absorbing each path's phase factor into the corresponding pilot rows
 yields \eqref{eq:effective-pilot}.
 \end{IEEEproof}
 
-By \eqref{eq:twc-frame-channel}, each path contributes the same matrix
-in all $Q$ frames, up to a phase rotation. If the paths of device $k$
+If the paths of device $k$
 share a phase increment $\beta_k$, the sum reduces to
 $\mathbf H_k^{(q)}=e^{\mathrm jq\beta_k}\mathbf H_k$.
 In general, the path-dependent terms $\delta\nu_{k\ell}$ give rise
 to different phase increments.
 
-To illustrate the quasi-static channel assumption in
-Proposition~\ref{prop:multiframe-channel}, consider a terrestrial device in
-the plane of a circular orbit at an altitude of $600$~km and an initial
-elevation angle of $50^\circ$. With $N=16$, $N_{\rm CPP}=336$, and
+To assess the variation within a block, consider a satellite
+in a circular orbit at an altitude of $600$~km and a stationary
+ground device in the orbital plane. Assume a spherical Earth of
+radius $6371$~km and an approaching satellite at an initial
+elevation of $50^\circ$.
+With $N=16$, $N_{\rm CPP}=336$, and
 $\Delta f=30$~kHz, a block of $Q=12$ frames spans $8.80$~ms.
 At a carrier frequency of $2$~GHz, the Doppler shift and propagation
 delay vary by approximately $2.50$~Hz and $0.130~\mu$s ($<0.1T_s$),
@@ -259,10 +269,8 @@ Since $\mathbf X_k$ vanishes under inactivity, these quantities satisfy
  \Pr(\alpha_k=1\mid\mathbf Y)\,
  \E[\mathbf H_k\mid\mathbf Y,\alpha_k=1].
 \end{equation*}
-The receiver uses independent priors across devices and treats
-$\alpha_k$ and $\mathbf H_k$ as independent.
-Within each device, fractional delays and Doppler shifts spread the
-energy of a path over multiple chirp subcarriers. We therefore model
-the $D=MN^2$ coefficients of $\mathbf H_k$ jointly. The observations
-in \eqref{eq:mmv} couple the devices through their pilots and depend
-on the unknown inter-frame phase increments.
+We assume that activity is independent of propagation. Fractional
+delays or Doppler shifts can spread the energy of a path over several
+chirp subcarriers~\cite{huang2026}, so we model the $D=MN^2$ coefficients of
+$\mathbf H_k$ jointly. The challenge in combining frames is that the
+pilots in \eqref{eq:effective-pilot} depend on unknown path phases.

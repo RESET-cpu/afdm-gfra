@@ -5,211 +5,192 @@
 \label{sec:simulation-settings}
 
 \subsubsection{Channel Dataset and System Parameters}
-Following~\cite{shen2025}, the system parameters are listed in
-Table~\ref{tab:simulation-parameters}, where the $336$-sample CPP ($700~\mu$s)
-covers the 3GPP Set-2 maximum differential delay of $699~\mu$s. Devices are
-uniformly distributed within the beam with large-scale fading compensated, and
-their delays, Doppler shifts, and array responses follow the satellite-device
-geometry. Channels follow 3GPP non-terrestrial network tapped delay line
-(NTN-TDL) profile D~\cite{3gpp38811,shen2025}, with a fixed-amplitude,
-uniformly phased line-of-sight gain and zero-mean proper complex Gaussian
-diffuse gains. Each dataset sample is the effective channel matrix
-$\mathbf H_k$ of one device across all $M$ antennas ($50{,}000$ training and
-$5{,}000$ validation samples).
+Table~\ref{tab:simulation-parameters} lists the system parameters.
+The $336$-sample CPP ($700~\mu$s) covers the $699~\mu$s maximum
+differential delay of 3GPP Set~2~\cite{3gpp38811,shen2025}.
+Devices are uniformly distributed within the beam with large-scale
+fading compensated. The satellite and device positions determine the
+propagation delays, satellite Doppler shifts, and array responses.
+We draw a random heading for each device moving at $3$~km/h and
+independent directions for the diffuse components to obtain the
+path-dependent Doppler offsets in Section~\ref{sec:system}.
 
-For $Q\leq KN$, the pilots are constructed from distinct rows of the discrete Fourier matrix
-$r_q\in\{0,\ldots,KN-1\}$, with a column permutation
-$\{c_{kn}\}_{k,n}$ of the same set and independent phases
-$\phi_{kn}\sim\mathcal U[0,2\pi)$:
-
-\begin{equation}
- [\mathbf p_{qk}]_n=\sqrt{\frac{E_p}{N}}
- e^{-\mathrm j2\pi r_qc_{kn}/(KN)}e^{\mathrm j\phi_{kn}}.
- \label{eq:pilot}
-\end{equation}
-
-We define the received SNR as the average power per entry of the
-noiseless observation in \eqref{eq:mmv} divided by $\sigma^2$.
+Unless otherwise specified, we use the 3GPP non-terrestrial network
+tapped delay line (NTN-TDL) profile D~\cite{3gpp38811}. The
+line-of-sight gain has constant magnitude and uniform phase, and
+the diffuse gains are zero-mean proper complex Gaussian.
+We use the DFT pilots in Section~\ref{sec:transmission-scheme}
+with independent column phases uniformly distributed on $[0,2\pi)$.
+The received SNR is the average power per entry of the noiseless
+observation in \eqref{eq:mmv} divided by $\sigma^2$.
 
 \subsubsection{Network Architectures and Training}
 \label{sec:network-settings}
 \label{sec:training-settings}
-The mean network and the second-order score network use the same
-RefineNet architecture~\cite{lin2017,song2019,cai2026} with separate
-weights. The $2M$ input maps contain the real and imaginary parts of
-the channel coefficients at the $M$ antennas. Table~\ref{tab:network-architectures}
-lists the convolutional layers common to both networks.
+Each sample contains the channel matrix of one device across all
+$M$ antennas. We use $50{,}000$ training and $5{,}000$ validation
+samples from NTN-TDL-D. The mean and second-order score networks
+have separate weights and share the multiscale architecture
+in Table~\ref{tab:network-architectures}~\cite{lin2017,song2019,cai2026}.
+The mean network also incorporates the DAFT and spatial-temporal
+features described in Section~\ref{sec:score-denoising}.
 
 \simulationSettings
 
-We train the mean network using \eqref{eq:first-loss} for $200$
-epochs. With its parameters fixed, we train the second-order score
-network for $100$ epochs. Both stages use
-a batch size of $64$, an initial learning rate of $10^{-4}$, and an
-exponential moving average with decay $0.999$. We select the weights
-that minimize the validation loss at each stage.
+We train the mean network using \eqref{eq:first-loss} for up to
+$200$ epochs and select the weights with the lowest mean validation
+NMSE in dB across six equal SNR intervals from $0$ to $30$~dB.
+With the mean network fixed, we train the second-order score network
+using \eqref{eq:second-loss} for $100$ epochs and select the weights
+with the lowest validation loss. Both stages use a batch size of
+$64$, an initial learning rate of $10^{-4}$, and an exponential
+moving average of the weights with decay $0.999$. The training
+noise variance $v$ ranges from $10^{-3}$ to $10^2$.
 
 \subsubsection{Compared Receivers}
 \label{sec:compared-receivers}
-GP-MP estimates the inter-frame phases from the pilots. To assess
-the effect of phase estimation, we also evaluate GP-MP with the true
-relative phase of each path across frames, denoted by GP-MP (oracle
-phase). We supply the same phase information to all five baselines.
+GAGP-MP estimates one inter-frame phase increment per device.
+GAGP-MP (oracle) uses the relative phase of each path and the
+nominal path power fractions as described in Section~\ref{sec:oracle}.
+Both receivers estimate the device activities and effective channels.
 
-We adapt simultaneous orthogonal matching pursuit
-(SOMP)~\cite{TroppGilbertStrauss2006SOMP}, MVSP, and
-EM-MVSP~\cite{zuo2023_ofdm_connectivity} to the AFDM observation
-model. SOMP selects up to $64$ atoms on the coarse grid. MVSP uses
-either the coarse or the fine grid for eight iterations. EM-MVSP
-starts from the fine grid and refines the delay and Doppler estimates
-over eight or twelve iterations, denoted by EM-MVSP (8) and
-EM-MVSP (12), respectively. The fine grid halves the delay spacing
-of the coarse grid while retaining the same Doppler spacing.
+We adapt MVSP and EM-MVSP~\cite{zuo2023_ofdm_connectivity} to the
+AFDM observations and supply both with the true relative path phases.
+MVSP uses eight iterations on a fixed grid of $16\times7$ or
+$32\times7$ delay--Doppler points, denoted by MVSP (coarse) and
+MVSP (fine), respectively. The delay spacings are $T_s$ and $T_s/2$.
+Both grids use seven equally spaced Doppler shifts from $-41$ to
+$41$~kHz. EM-MVSP (8) and EM-MVSP (12) start from the fine grid
+and refine the delay and Doppler estimates over eight and twelve
+iterations, respectively.
 
 \simulationSweeps
 
 \subsubsection{Evaluation Settings and Metrics}
 \label{sec:receiver-settings}
-Unless otherwise specified, we use $K=40$, $Q=12$, $p=0.1$, and
-an SNR of $6$~dB. We draw device activities independently with
-probability $p$ and condition on at least one active device.
-The receivers use the known noise variance in the pilot-frame
-and convergence experiments. In the remaining JADCE experiments,
-they estimate the noise variance from the observations.
-GP-MP uses a damping factor of $0.3$, a maximum of $100$ iterations,
-and an activity threshold of $0.5$. For the activity likelihood,
-we retain $L=8$ of $G=196$ delay--Doppler grid points per device.
-The array response and phase grids contain $B=52$ directions
-and $B_0=128$ phase increments, respectively.
-The five baselines use SNR-dependent activity thresholds calibrated
-on a separate set of $1{,}000$ scenes. For estimated SNRs below
-$-4$~dB, we use the thresholds for the lowest SNR bin.
+We use $K=40$, $Q=12$, and $p=0.1$ unless otherwise specified.
+We condition on at least one transmission per block and use the
+corresponding marginal activity probability $\rho$ in
+Section~\ref{sec:system}. All receivers use the known noise variance
+when we vary $Q$, since a single frame provides only $N=M$ spatial
+snapshots. In the other JADCE experiments, the receivers estimate
+the noise variance from the observations. GAGP-MP uses $B=37$
+directions, $J=28$ delays, $B_0=128$ phase increments,
+$B_p=1024$ points for the phase projection, and
+$\tau_{\min}=10^{-4}$ in normalized units.
 
-We evaluate NMSE over $100$ common scenes per operating point.
-The AER versus SNR uses $1{,}000$ scenes, including the $100$
-used to select the SNR range. We retain the last estimate at the
-iteration limit and report NMSE only when all estimates are finite.
-
-The NMSE is the total squared Frobenius error in estimating
-$\mathbf X_k$ divided by the total squared Frobenius norm of $\mathbf X_k$
-across all trials and $K$ devices (using $\mathbf H$ over individual
-samples for channel denoising). The AER is the total number of missed
-detections and false alarms divided by $K$ times the number of trials.
+At each operating point, we use the same $100$ realizations for
+all receivers to evaluate NMSE. We sum the squared Frobenius errors
+in estimating $\mathbf X_k$ over all devices and realizations and
+divide by the corresponding sum of $\|\mathbf X_k\|_F^2$.
+For channel denoising, we apply the same definition to the
+individual channel matrices $\mathbf H$. The activity error rate
+(AER) is the sum of missed detections and false alarms divided by
+the total number of device decisions.
 
 \subsection{Channel Denoising Performance}
 \label{sec:denoising-performance}
-To isolate the effect of channel denoising, we observe
+To isolate the contribution of the learned prior, we observe
 $\mathbf R=\mathbf H+\mathbf W$ with
-$\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$. We normalize the channels by
-the root-mean-square magnitude of the training coefficients and vary
-$-10\log_{10}v$ from $0$ to $30$~dB in $5$~dB steps. We use the same
-$400$ channels from $100$ scenes at each SNR and assume known $v$.
-Figure~\ref{fig:cstmp-denoising} compares the GP-MP denoiser with LS,
-SOMP, Off-grid SBL, and element-wise MMSE estimation under a
-Bernoulli--Gaussian prior~\cite{cai2026} in the delay--Doppler and angular
-domains. The genie-aided MMSE estimator additionally knows the path
-parameters and the line-of-sight gain.
-
-The GP-MP denoiser exploits correlations among channel coefficients
-and achieves lower NMSE than SOMP and element-wise MMSE at all
-tested SNRs. Off-grid SBL achieves slightly lower NMSE than GP-MP
-at $0$ and $5$~dB. From $10$ to $30$~dB, the NMSE gain of GP-MP
-over Off-grid SBL grows from $1.05$ to $11.50$~dB. Over the last
-three SNR points, the NMSE of Off-grid SBL stays near $-28$~dB,
-while that of GP-MP decreases by $6.71$~dB.
+$\vect(\mathbf W)\sim\CN(\mathbf0,v\I_D)$. We normalize the channels
+by the root-mean-square magnitude of the training coefficients and
+use the same $400$ channels at each input SNR $-10\log_{10}v$.
+Figure~\ref{fig:cstmp-denoising} compares the mean network with
+its DAFT-only counterpart, trained without spatial-temporal features,
+and a generative-prior message passing (GP-MP) reference using
+a RefineNet denoiser without either feature branch.
+We also include least squares (LS), simultaneous orthogonal matching
+pursuit (SOMP)~\cite{TroppGilbertStrauss2006SOMP}, off-grid SBL,
+and element-wise MMSE estimation under a Bernoulli--Gaussian
+prior~\cite{cai2026}. The genie-aided MMSE reference assumes known
+path parameters and line-of-sight gain.
 
 \simulationProfiles
 
+The gain from adding spatial-temporal features increases from
+$0.48$~dB at an input SNR of $0$~dB to $4.75$~dB at $30$~dB.
+Between $20$ and $30$~dB, the NMSE of off-grid SBL stays within
+$0.7$~dB of $-28$~dB, whereas the NMSE of the GAGP-MP denoiser
+decreases from $-40.12$ to $-48.61$~dB. The input SNR in this
+experiment specifies the noise level of a single denoising step.
+In JADCE, this level varies with the messages exchanged during
+the iterations.
+
 \subsection{Effect of the Number of Pilot Frames}
 \label{sec:pilot-frames}
-As shown in Fig.~\ref{fig:cstmp-pilots}, EM-MVSP (12) achieves a
-lower NMSE than GP-MP with six pilot frames. Increasing $Q$ from
-$6$ to $12$ reduces the NMSE of GP-MP by $2.17$~dB, giving it a
-$1.49$~dB advantage over EM-MVSP (12). Another six frames yield
-only $0.47$~dB of additional gain. Beyond $18$ frames, the NMSE
-of GP-MP increases, whereas it continues to decrease with known
-phases. The widening gap is consistent with the accumulation of
-phase errors across frames in \eqref{eq:effective-pilot}. With
-a single frame, GP-MP rarely converges and its NMSE exceeds the
-plotted range.
+Figure~\ref{fig:cstmp-pilots} shows the NMSE at a received SNR
+of $0$~dB. With one frame, the relative path phases are all unity
+and the two GAGP-MP receivers give identical estimates.
+Increasing $Q$ from $6$ to $12$ reduces the NMSE of GAGP-MP
+from $-14.65$ to $-16.90$~dB. Six additional frames yield a
+further $0.70$~dB gain. The NMSE changes by only $0.01$~dB between
+$18$ and $24$ frames and increases to $-17.13$~dB at $30$ frames.
+With known path phases, the NMSE continues to decrease, reaching
+$-19.58$~dB at $30$ frames. The widening gap is consistent with
+the accumulation of phase errors over longer pilot blocks.
 
-\subsection{Convergence and Component Analysis}
+\subsection{Convergence and Computational Cost}
 \label{sec:activity-evidence}
-At $Q=12$, GP-MP (oracle phase) in Fig.~\ref{fig:cstmp-pilots}
-achieves an NMSE of $-18.03$~dB. We use this receiver as
-combination A in Fig.~\ref{fig:cstmp-convergence} and
-Table~\ref{tab:convergence-aer}. Holding the path phases and
-noise variance fixed at their true values, we vary the channel
-prior and the activity likelihood. The Gaussian channel prior has
-the same average power as the training channels. In A and C, we
-compute the activity probability using the coarse grid in
-\eqref{eq:activity-probability}. In B and D, we use the Gaussian
-approximation of Cai \emph{et al.}~\cite{cai2026} with the site
-parameters $(\mathbf H^{\rm ext},\tau^{\rm ext})$ in
-\eqref{eq:site-update}--\eqref{eq:site-mean}, which gives
-\begin{equation}
- \begin{aligned}
- p_{\rm G}(\mathbf R,v)&=\sigmoid\!\Bigg(\logit p
- +\frac{\norm{\mathbf R}_F^2}{v}\\
- &\quad-\frac{\norm{\mathbf R-\mathbf H^{\rm ext}}_F^2}{\tau^{\rm ext}+v}
- -D\log\left(1+\frac{\tau^{\rm ext}}{v}\right)\Bigg).
- \end{aligned}
- \label{eq:gaussian-activity}
-\end{equation}
+Figure~\ref{fig:cstmp-convergence} and Table~\ref{tab:gagp-grid}
+compare four receivers at $-6$~dB. The GP-MP reference uses
+separate grids for delay--Doppler pairs and array directions
+and refines the phase estimates from pilot residuals.
+GAGP-MP (geometry only) pairs each direction
+with its satellite Doppler shift in the activity likelihood.
+Its denoiser uses DAFT features alone, with a second-order
+score network trained for that denoiser. GAGP-MP (fusion only)
+fuses DAFT and spatial-temporal features but treats direction and
+within-frame Doppler shift as independent in the likelihood.
+It evaluates the full grid with the product of the two marginal
+weights. The proposed receiver combines feature fusion with
+geometric pairing.
 
-With the generative prior, A reaches $-15$~dB in $7$ iterations,
-compared with $21$ for B. Despite reaching this NMSE, B incurs
-$1{,}035$ false alarms and one missed detection in $4{,}000$
-decisions. In $91$ of the $100$ trials, B reaches the iteration
-limit without converging. A makes no detection errors. With the
-Gaussian channel prior, both C and D yield NMSEs above $-0.5$~dB,
-and C incurs more false alarms than D. Thus, the gain from the
-grid likelihood depends on the channel prior.
-
-To examine the effect of grid mismatch in Proposition~\ref{prop:grid-activity},
-we generate the pseudo-observations in \eqref{eq:pseudo-awgn} for $100$
-scenes using the normalization in Section~\ref{sec:denoising-performance}.
-With $L=G$ and $v=10^{-2}$, the single-path model yields no errors
-in $4{,}000$ activity decisions. For the $422$ active devices, the
-channel NMSE under the same model is $-6.19$~dB, in agreement with the
-projection error predicted by \eqref{eq:grid-projection-error}.
+The curves retain the last estimate after each receiver stops.
+By iteration $20$, GAGP-MP is within $0.03$~dB of its final NMSE.
+Adding spatial-temporal features reduces the final NMSE by
+$2.77$~dB and the average iteration count from $49.02$ to $38.98$.
+The two receivers with both feature branches have nearly coincident
+NMSE curves. Pairing each direction with its satellite Doppler shift
+reduces the number of grid points from $7{,}252$ to $1{,}036$.
+The average runtime per realization decreases by $24.5\%$, from
+$1.928$ to $1.455$~s, while the NMSE increases by $0.02$~dB.
+We measure the runtime of the complete receiver after warm-up on
+an NVIDIA GeForce RTX 5080, including noise estimation and grid
+construction.
 
 \subsection{JADCE Performance}
 \label{sec:jadce-performance}
-Figure~\ref{fig:cstmp-snr} illustrates the effect of grid mismatch
-at high SNR. The NMSE of coarse-grid MVSP levels off above $9$~dB.
-At $15$~dB, a finer grid reduces its NMSE by $7.41$~dB, and
-EM-MVSP (12) gains a further $1.93$~dB by refining the grid points.
-GP-MP estimates the effective channel directly and achieves an
-additional $3.78$~dB gain. Its gap to GP-MP with oracle phase
-remains below $0.21$~dB throughout the SNR range.
+Figure~\ref{fig:cstmp-snr} shows how the grid resolution affects
+channel estimation. From $5$ to $15$~dB, the NMSE of coarse-grid
+MVSP stays near $-9$~dB. At $15$~dB, halving the delay spacing
+reduces its NMSE by $8.08$~dB. Refining the grid with EM-MVSP (12)
+yields another $2.31$~dB gain. GAGP-MP estimates the effective
+channel directly and improves on EM-MVSP (12) by $3.06$~dB at
+$0$~dB and $5.69$~dB at $15$~dB. Its gap to the oracle increases
+from $0.48$ to $2.26$~dB over the same two points.
 
-Figure~\ref{fig:snr-aer} compares activity detection at lower
-SNRs. Given the same true relative path phases as the five baselines,
-GP-MP (oracle phase) achieves the lowest AER at all five SNRs.
-At $-4$~dB, it makes $45$ errors in $40{,}000$ decisions, compared
-with $76$ for EM-MVSP (8), the best baseline. Estimating the phases
-increases the error count to $72$. With estimated phases, GP-MP
-achieves AERs close to those of EM-MVSP (8) from $-6$ to $0$~dB.
-At $-8$~dB, its AER is $25.4\%$ lower, as the reduction in false
-alarms outweighs the increase in missed detections.
+Figure~\ref{fig:cstmp-activity} shows the effect of increasing the
+activity probability at $0$~dB. With the pilot length fixed, more
+devices share the same observations. As $p$ increases from $0.05$
+to $0.25$, the NMSE of GAGP-MP increases from $-18.59$ to
+$-13.92$~dB. Its gain over EM-MVSP (12) ranges from $2.87$ to
+$3.06$~dB across the five activity probabilities.
 
-Figure~\ref{fig:cstmp-activity} shows the effect of increasing
-the number of active devices at fixed pilot length. The NMSE of
-GP-MP increases from $-19.36$~dB at $p=0.05$ to $-17.92$~dB at
-$p=0.10$ and $-15.22$~dB at $p=0.25$. Its advantage over
-EM-MVSP (12) decreases from $1.55$~dB at $p=0.10$ to $0.83$~dB
-at $p=0.25$.
+% Replace both legacy AER plots after the matched GAGP-MP sweeps.
+% Discuss Fig. \ref{fig:snr-aer} and Fig. \ref{fig:load-aer} only with verified counts.
 
 \subsection{Comparison Across Channel Profiles}
-Figure~\ref{fig:cstmp-cross} compares all seven receivers on
-NTN-TDL-A, B, and C without retraining the GP-MP networks
-trained on NTN-TDL-D. On profiles A and B, EM-MVSP (12)
-achieves up to $0.41$~dB lower NMSE than GP-MP from $0$ to
-$6$~dB. GP-MP achieves lower NMSE from $9$ to $15$~dB on
-both profiles and at all six SNRs on profile C. At $15$~dB,
-its gains over EM-MVSP (12) are $2.10$, $1.68$, and $4.34$~dB
-on profiles A, B, and C, respectively.
+Figure~\ref{fig:cstmp-cross} compares the six receivers on
+NTN-TDL-A, B, and C. We keep the networks trained on NTN-TDL-D
+fixed and change only the channel profile. From $-5$ to $15$~dB,
+GAGP-MP achieves lower NMSE than all four MVSP and EM-MVSP
+configurations on each profile. At $15$~dB, its gains over
+EM-MVSP (12) are $4.14$, $4.05$, and $5.92$~dB on profiles
+A, B, and C, respectively.
 
-At $6$~dB, the NMSE gaps to GP-MP with known phases are $0.34$,
-$0.43$, and $0.15$~dB on profiles A, B, and C, respectively.
+At $-10$~dB, EM-MVSP (12) achieves lower NMSE on all three
+profiles. In $17$, $18$, and $14$ of the $100$ realizations on
+profiles A, B, and C, respectively, the input variance remains
+above the training range throughout the iterations. In these
+realizations, the receiver retains the Gaussian site and the
+learned channel prior does not contribute to the estimate.

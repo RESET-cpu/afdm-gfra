@@ -2,21 +2,19 @@
 \label{sec:conclusion}
 
 We proposed a multi-frame AFDM scheme for GNSS-independent GFRA
-in LEO satellite IoT systems. Accounting for the Doppler-induced
-phase rotations allows the satellite to combine observations of
-the same path channels across pilot frames. In GP-MP, a coarse
-delay--Doppler grid provides an approximation to the activity
-likelihood, while two score networks estimate the posterior mean
-and average posterior variance of the effective channel under the
-active hypothesis. The receiver updates the activity probabilities
-and channel estimates jointly as it refines the inter-frame phases.
+in LEO satellite IoT systems. GAGP-MP combines DAFT and
+spatial-temporal features to estimate the effective channel
+matrix. For activity detection, it uses the geometric relation
+between the array response and satellite Doppler shift to reduce
+the number of hypotheses in the pilot likelihood. The receiver
+refines one inter-frame phase increment per device using the
+posterior channel moments.
 
-With $12$ pilot frames, the NMSE of GP-MP continued to decrease
-as the SNR increased, reaching $-21.83$~dB at $15$~dB. Its AER
-was close to that of EM-MVSP (8) from $-6$ to $0$~dB. Increasing
-the pilot length revealed a limitation of phase estimation. At
-$6$~dB, the NMSE decreased as the number of frames increased
-from $6$ to $18$, but increased beyond $18$ frames, whereas the
-NMSE with known phases continued to decrease. This result
-motivates further work on phase estimation over longer pilot blocks
-and on joint activity and data detection with shorter prefixes.
+With $12$ pilot frames on NTN-TDL-D, GAGP-MP achieved an NMSE of
+$-24.86$~dB at a received SNR of $15$~dB, a $5.69$~dB improvement
+over EM-MVSP (12). At $-6$~dB, the geometric relation reduced the
+average runtime by $24.5\%$ relative to a full grid search.
+At $0$~dB, increasing the pilot length beyond $18$ frames yielded
+little further improvement with estimated phases, whereas the
+NMSE continued to decrease with known path phases. This gap
+motivates further work on phase estimation over longer pilot blocks.
