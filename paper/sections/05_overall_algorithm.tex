@@ -40,7 +40,8 @@ For a trial increment $\beta$, the expected squared error is
  \label{eq:phase-error}
 \end{equation}
 The expected signal energy is independent of both phases.
-Minimizing over $\varphi$ therefore reduces to maximizing
+Minimizing \eqref{eq:phase-error} over $\varphi$ leaves the following
+objective to be maximized over $\beta$,
 \begin{equation}
  F(\beta)=\left|\sum_{q=0}^{Q-1} z_qe^{-\mathrm jq\beta}\right|.
  \label{eq:phase-objective}
@@ -48,8 +49,9 @@ Minimizing over $\varphi$ therefore reduces to maximizing
 
 To refine $\beta_{\rm g}$, we construct a quadratic lower bound
 on $F$ using the second moment of the correlation. Under activity,
-the predicted row has covariance $(\tau^{\rm post})^- E_p\I_{MN}$.
-Under inactivity it vanishes. Hence,
+$\mathbf p_{qk}^{\mathsf T}\mathbf X_k$ has mean $\mathbf s_q$ and
+covariance $(\tau^{\rm post})^- E_p\I_{MN}$, whereas under inactivity
+it equals $\mathbf0$. Hence,
 \begin{equation}
  \begin{aligned}
  J_q&=\E\big|\mathbf v_q
@@ -78,7 +80,7 @@ where $a_1=\sum_q q_{\rm c}\Im\widetilde z_q$ and
 $a_2=\sum_q q_{\rm c}^2\sqrt{J_q}$. The real part attains
 $F(\beta_{\rm g})$ at $\delta=0$ and has second derivative at least
 $-a_2$ since $|\widetilde z_q|=|z_q|\le\sqrt{J_q}$.
-Maximizing the bound gives
+Maximizing the bound yields
 \begin{equation}
  \beta_k^\star=\operatorname{wrap}(\beta_{\rm g}+a_1/a_2),
  \label{eq:phase-step}
@@ -93,11 +95,11 @@ step is zero if $a_2=0$. For the fixed belief in
 \label{sec:schedule}
 
 Algorithm~\ref{alg:gagp-mp} tracks the activity probability $p_k$
-and the moment $\mathbf m_k=\E[\alpha_k\mathbf f(\beta_k)]$.
-For $p_k>0$, projecting $\mathbf m_k$ gives the same phase estimate
+and the expectation $\mathbf m_k=\E[\alpha_k\mathbf f(\beta_k)]$.
+For $p_k>0$, projecting $\mathbf m_k$ yields the same phase estimate
 as projecting the conditional mean $\mathbf m_k/p_k$ under activity.
-We damp each Gaussian message~\cite{cai2026,shen2025} after computing
-its mean and variance, assigning weight $0.3$ to the new pair.
+We damp each Gaussian message~\cite{cai2026,shen2025} by linearly
+weighting both the newly computed mean and variance with weight $0.3$.
 
 \begin{figure}[!t]
 \centering
@@ -109,10 +111,10 @@ its mean and variance, assigning weight $0.3$ to the new pair.
 \begin{algorithmic}[1]
 \setlength{\itemsep}{2pt}
  \Require $\mathbf Y$, $\{\mathbf P_k\}$, $\rho$, path powers, scale $s$,
- grids and trained networks.
+ grids, and trained networks.
  \State Obtain $\widehat\sigma^2$ and normalize as in Section~\ref{sec:linear-estimation}.
  \State \textbf{Initialize} $\widehat{\mathbf Y}_k=\mathbf0$ for all $k$,
- $\mathbf X^{\rm pri}=\mathbf0$ and $v^{\rm pri}=\rho\,\E\|\mathbf H_k\|_F^2/D$
+ $\mathbf X^{\rm pri}=\mathbf0$, and $v^{\rm pri}=\rho\,\E\|\mathbf H_k\|_F^2/D$
  on the normalized scale. Use the first Gaussian messages directly.
  \State Set $I_{\max}=100$ and $\varepsilon=10^{-4}$.
  \State For $Q=1$, set $\beta_k^\star=0$ and $\overline{\mathbf A}_k=\mathbf P_k$.
@@ -127,10 +129,10 @@ its mean and variance, assigning weight $0.3$ to the new pair.
   and update \eqref{eq:common-pilot}.
   \State Obtain $(\mathbf R_k,v)$ by
   \eqref{eq:linear-filter}--\eqref{eq:linear-extrinsic-mean}.
-  \State Estimate the channel moments as in Section~\ref{sec:score-denoising}
+  \State Estimate $\mathbf H_k^{\rm post}$ and $\tau^{\rm post}$ as in Section~\ref{sec:score-denoising}
   and compute $\overline{\mathbf X}^{(i)},v^{\rm post}$ by
   \eqref{eq:mixture}--\eqref{eq:joint-average-variance}.
-  \State \textbf{Stop} if $i=I_{\max}$ or if $i>1$ and
+  \State \textbf{Stop} if $i>1$ and
   $\|\overline{\mathbf X}^{(i)}-\overline{\mathbf X}^{(i-1)}\|_F
   <\varepsilon\|\overline{\mathbf X}^{(i-1)}\|_F$.
   \State Update the linear prior by \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}

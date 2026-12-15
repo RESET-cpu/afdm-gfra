@@ -10,15 +10,15 @@ probability $p$ independently of the others, and its activity indicator
 $\alpha_k\in\{0,1\}$ remains fixed throughout the block. We denote the
 marginal activity probability available to the receiver by $\rho$,
 which equals $p$ for arbitrary blocks and $p/[1-(1-p)^K]$ for blocks
-conditioned to contain at least one transmission.
+conditioned on containing at least one transmission.
 
-Active devices share a scheduled access slot and the same
+Active devices share a common random-access slot and the same
 time--frequency resources, with a common transmit time reference
 and no device-specific delay or Doppler precompensation.
 At the receiver, the satellite compensates for the common propagation delay
 $\tau_{\rm c}=d_0/c$, where $d_0$ is the shortest satellite-to-ground
 distance within the beam footprint and $c$ is the speed of light,
-leaving path-dependent differential delays and Doppler shifts.
+leaving path-dependent differential delays and uncompensated Doppler shifts.
 
 \begin{figure}[!hb]
 \centering
@@ -117,9 +117,9 @@ Here $\mathbf F$ is the unitary DFT matrix. Each $\varphi_n$ has period $N$,
 and a delay of $dT_s$ multiplies its $m$th Fourier coefficient by
 $e^{-\mathrm j2\pi md/N}$~\cite{luo2026isac}.
 
-After removing the CPP, the satellite samples frame $q$ at
-$t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$, $0\le t<N$.
-Applying the DAFT at each antenna gives
+After discarding the CPP interval, the satellite collects the $N$ useful
+samples of frame $q$ at $t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$, $0\le t<N$.
+Applying the DAFT at each antenna yields
 $\mathbf Y_q\in\mathbb C^{M\times N}$, with one row per antenna.
 
 \begin{proposition}
@@ -178,28 +178,28 @@ phase rotations, the effective pilot matrix for path $\ell$ is
 For $d=\tau_{k\ell}/T_s\le N_{\rm CPP}$, the delayed samples satisfy
 $-N_{\rm CPP}\le t-d<N$ and hence belong to the current frame.
 Applying the Doppler shift and DAFT to \eqref{eq:continuous-waveform}
-gives \eqref{eq:path-operator-system}. Stacking the antenna responses
-gives \eqref{eq:channel}. Advancing the sampling time by $qT_{\rm frame}$
+yields \eqref{eq:path-operator-system}, and stacking the antenna responses
+produces \eqref{eq:channel}. Advancing the sampling time by $qT_{\rm frame}$
 multiplies the Doppler term of path $\ell$ by $e^{\mathrm jq\beta_{k\ell}}$.
-Summing the paths gives \eqref{eq:twc-frame-channel}, and absorbing
-each rotation into the corresponding pilot row gives \eqref{eq:effective-pilot}.
+Summing over the paths leads to \eqref{eq:twc-frame-channel}, and absorbing
+each rotation into the corresponding pilot row yields \eqref{eq:effective-pilot}.
 \end{IEEEproof}
 
 To assess the quasi-static approximation, consider a satellite in
 a $600$~km circular orbit approaching a stationary device in the
 orbital plane. At an initial elevation of $50^\circ$, the delay and
-Doppler shift change by about $0.130~\mu$s ($<0.1T_s$) and $2.50$~Hz
+Doppler shift change by approximately $0.130~\mu$s ($<0.1T_s$) and $2.50$~Hz
 over the $8.80$~ms occupied by the $12$ frames in
 Table~\ref{tab:simulation-parameters}. Using the initial Doppler
-shift throughout the block gives a phase error of $0.069$~rad at its end.
+shift throughout the block yields a phase error of $0.069$~rad at its end.
 
 \subsection{Problem Formulation}
 
-Stacking the demodulated observations from the $Q$ frames as
+We stack the demodulated observations from the $Q$ frames as
 $\mathbf Y=[\vect(\mathbf Y_0^{\mathsf T}),\ldots,
-\vect(\mathbf Y_{Q-1}^{\mathsf T})]^{\mathsf T}\in\mathbb C^{Q\times MN}$,
-Proposition~\ref{prop:multiframe-channel} yields the multiple
-measurement vector model
+\vect(\mathbf Y_{Q-1}^{\mathsf T})]^{\mathsf T}\in\mathbb C^{Q\times MN}$.
+By Proposition~\ref{prop:multiframe-channel}, the resulting multiple
+measurement vector model is
 \begin{equation}
  \mathbf Y=\sum_{k=1}^K\alpha_k\sum_{\ell=1}^{L_k}
  \mathbf A_{k\ell}\mathbf H_{k\ell}+\mathbf W.
@@ -226,7 +226,7 @@ $\mathbf X_k=\mathbf 0$ under inactivity,
  \Pr(\alpha_k=1\mid\mathbf Y)\,
  \E[\mathbf H_k\mid\mathbf Y,\alpha_k=1].
 \end{equation*}
-We assume that activity is independent of propagation. Fractional
+We assume that device activity is independent of the channel realizations. Fractional
 delays and Doppler shifts spread path energy across chirp
 subcarriers~\cite{huang2026}, motivating joint estimation of the
 $D=MN^2$ entries of $\mathbf H_k$. This requires combining frames

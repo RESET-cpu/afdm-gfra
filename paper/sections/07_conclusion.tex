@@ -1,26 +1,30 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-We proposed a multi-frame AFDM scheme for GNSS-independent GFRA
-in LEO satellite IoT systems. Under a slowly varying delay--Doppler
-channel, successive pilot frames provide additional observations
-of the same path channels up to Doppler-induced phase rotations.
-We showed that at high SNR a coarse grid can support reliable
-activity detection even when the channel estimate on the same
-grid exhibits an error floor.
+We investigated GNSS-independent GFRA in LEO satellite IoT systems
+using a multi-frame AFDM transmission scheme and the proposed GAGP-MP
+receiver. Our analysis showed that grid mismatch affects activity
+detection and channel estimation differently. A coarse grid can
+support reliable activity detection even when the channel
+estimate on the same grid exhibits an error floor. This observation
+motivated evaluating the pilot-based activity likelihood on a coarse
+grid while learning a score-based prior directly for the full effective
+channel.
 
-GAGP-MP exploits the relation between device direction and
-satellite Doppler shift in both tasks. It combines spatial-temporal
-features derived from this relation with DAFT-domain features to
-estimate the full effective channel matrix. For activity detection,
-it pairs each direction on a coarse grid with its satellite Doppler
-shift to reduce the number of hypotheses in the pilot likelihood.
+GAGP-MP exploits the geometric relation between device direction and
+satellite Doppler shift across both tasks. Within the denoiser, it
+combines DAFT-domain features with spatial-temporal features derived
+from this relation to capture inter-subcarrier, cross-antenna, and
+temporal correlations. Within the pilot likelihood, it pairs each
+direction on the coarse grid with its satellite Doppler shift to reduce
+search complexity.
 
-With $12$ pilot frames on NTN-TDL-D, GAGP-MP achieved an NMSE of
-$-24.86$~dB at a received SNR of $15$~dB, a $5.69$~dB improvement
-over EM-MVSP (12). At $-6$~dB, the geometric relation reduced the
-average runtime by $24.5\%$ relative to a full grid search.
-At $0$~dB, increasing the pilot length beyond $18$ frames yielded
-little further improvement with estimated phases, whereas the
-NMSE continued to decrease with known path phases. This gap
-motivates further work on phase estimation over longer pilot blocks.
+Simulations on 3GPP NTN-TDL-D confirmed consistent NMSE and AER gains
+over GP-MP and grid-refinement baselines, alongside a $24.5\%$ runtime
+reduction from geometric pairing. Without retraining, GAGP-MP also
+maintained lower NMSE than the grid-based baselines across NTN-TDL-A,
+B, and C. At $0$~dB, however, increasing the pilot
+length beyond $18$ frames yielded little further gain with estimated
+phases, whereas the NMSE continued to decrease with known path phases.
+This gap motivates further work on phase estimation over longer pilot
+blocks.

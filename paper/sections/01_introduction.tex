@@ -13,7 +13,7 @@ resulting in high signaling overhead and access latency over long
 terrestrial--satellite links~\cite{mei2022,xu2026}. In contrast, grant-free
 random access (GFRA) enables active devices to transmit pilots and data directly
 without scheduling grants, substantially reducing both overhead and access
-latency~\cite{liu2018,xu2026} and making GFRA attractive for sporadic LEO
+latency~\cite{liu2018,xu2026} and making it attractive for sporadic LEO
 satellite IoT transmissions.
 
 Timing and frequency synchronization is a key challenge for uplink random access
@@ -56,9 +56,10 @@ As an alternative, affine frequency division multiplexing (AFDM) is a multicarri
 chirp waveform based on the discrete affine Fourier transform (DAFT) that offers a
 low-complexity solution for doubly dispersive
 channels~\cite{bemani2022,huang2026,ding2026}. Its chirp parameters can be
-tuned to the delay and Doppler spreads to provide Doppler robustness, while its
-one-dimensional chirp modulator requires only a single inverse fast Fourier
-transform (IFFT) and two stages of pointwise chirp multiplication.
+tuned to the delay and Doppler spreads to separate paths with distinct
+delay--Doppler profiles, while its one-dimensional chirp modulator requires
+only a single inverse fast Fourier transform and two stages of pointwise chirp
+multiplication.
 In~\cite{xu2026}, AFDM was applied to joint activity and data detection assuming
 known channels at the receiver, achieving bit error rates comparable to those of
 OTFS. When the channels are unknown at the receiver, a graph neural network
@@ -70,16 +71,16 @@ recovery over a fixed delay--Doppler grid.
 In practical propagation environments, fractional delays and Doppler shifts
 cause energy leakage across the AFDM effective channel, weakening the sparsity
 required by grid-based recovery~\cite{huang2026}. Using a finer fixed grid
-reduces discretization error at the cost of searching more delay--Doppler
-pairs. To mitigate grid mismatch, Zuo et~al.~\cite{zuo2023_ofdm_connectivity}
+reduces discretization error at the cost of a larger dictionary and higher
+complexity. To mitigate grid mismatch, Zuo et~al.~\cite{zuo2023_ofdm_connectivity}
 proposed an expectation--maximization extension of modified variance state
-propagation (MVSP), termed EM-MVSP, for JADCE to iteratively refine the delay
-and Doppler grid points. Off-grid sparse Bayesian learning (SBL) and grid
-refinement have also been applied to channel estimation in
-OTFS~\cite{WeiEtAl2022OffgridSBL} and
-AFDM~\cite{li2025_afdm_sbl,luo2026_afdm_fdfd}. Although these methods improve
-channel estimation accuracy, residual multipath parameter errors can still
-propagate into the channel estimate.
+propagation (MVSP), termed EM-MVSP, for OFDM-based satellite JADCE to
+iteratively refine the delay and Doppler grid points. Off-grid sparse Bayesian
+learning (SBL) and grid refinement have also been applied to channel estimation
+in OTFS~\cite{WeiEtAl2022OffgridSBL} and
+AFDM~\cite{li2025_afdm_sbl,luo2026_afdm_fdfd}. Although these methods improve channel estimation accuracy, residual
+parameter errors under the parametric model still propagate into the
+reconstructed channel.
 
 To avoid grid discretization and parametric estimation errors, generative
 models offer an alternative approach to channel estimation by learning the
@@ -93,8 +94,8 @@ leakage. Different channel representations can also reveal distinct physical
 structures to a generative model. For LEO satellite MIMO-OFDM systems, Han
 et~al.~\cite{han2026_leo_mimo} studied diffusion-based channel estimation in
 two domains, exploiting spatial correlation in the space--frequency domain and
-sparsity in the angle--delay domain. However, both studies assume known device
-activity.
+sparsity in the angle--delay domain. However, both~\cite{huang2026}
+and~\cite{han2026_leo_mimo} assume known device activity.
 
 For massive random access with unknown device activity, Ying
 et~al.~\cite{ying2026} proposed a two-stage approach that first identifies
@@ -105,19 +106,20 @@ decisions. Moreover, diffusion sampling requires repeated evaluations of the
 score network. To avoid multi-step sampling, Cai et~al.~\cite{cai2026}
 developed score-based turbo message passing (STMP), which incorporates a
 generative channel prior into iterative JADCE through single-step denoising.
-However, unlike MIMO-OFDM systems with per-subcarrier observations, LEO
-satellite AFDM systems feature strong coupling across chirp subcarriers in the
-DAFT-domain channel matrix~\cite{bemani2022,huang2026}. In addition, since
-both the satellite array response and the satellite Doppler shift are governed
-by the device direction~\cite{you2020leo,ren2025}, the channel exhibits
-spatial-temporal correlation across antennas and time~\cite{su2025_leo_gbsm}.
+However, unlike conventional multicarrier systems whose subcarriers can be
+processed independently~\cite{cai2026}, LEO satellite AFDM systems feature
+strong coupling across chirp subcarriers in the DAFT-domain channel
+matrix~\cite{bemani2022,huang2026}. In addition, since both the satellite array
+response and the satellite Doppler shift are governed by the device
+direction~\cite{you2020leo,ren2025}, the channel exhibits correlation across
+antennas and time~\cite{su2025_leo_gbsm}.
 Without device-side precompensation, large differential delays and Doppler
 shifts also complicate activity detection over the delay--Doppler--angle
 space. Exploiting both channel structures in a generative prior while
-leveraging the direction--Doppler coupling for low-complexity activity
+using the direction--Doppler coupling for low-complexity activity
 detection remains challenging.
 
-To address these challenges, this paper investigates generative-prior-aided JADCE for
+In this paper, we investigate generative-prior-aided JADCE for
 GNSS-independent multi-frame AFDM satellite GFRA. Our main contributions are
 summarized as follows.
 
@@ -152,14 +154,15 @@ inter-frame phases.
 $12$ pilot frames, GAGP-MP reduces the normalized mean-squared error (NMSE)
 by $3.06$ and $5.69$~dB at received signal-to-noise ratios (SNRs) of $0$ and
 $15$~dB, respectively, compared with EM-MVSP with $12$ iterations and known
-relative path phases. At $-6$~dB, pairing each array direction with its
-satellite Doppler shift reduces the average receiver runtime by $24.5\%$
-relative to searching the full grid, with an NMSE difference of $0.02$~dB.
-Moreover, without retraining, GAGP-MP outperforms all evaluated MVSP and
-EM-MVSP configurations from $-5$ to $15$~dB on 3GPP non-terrestrial network
-tapped delay line (NTN-TDL) profiles A, B, and C~\cite{3gpp38811}, achieving
-NMSE gains of $4.14$, $4.05$, and $5.92$~dB over the same EM-MVSP baseline
-at $15$~dB, respectively.
+relative path phases, while lowering the activity error rate (AER) by
+$54.3\%$ at $-4$~dB and $68.8\%$ at $0$~dB. At $-6$~dB, pairing each array
+direction with its satellite Doppler shift reduces the average receiver
+runtime by $24.5\%$ relative to an unpaired direction--Doppler grid, with an
+NMSE increase of only $0.02$~dB. Moreover, without retraining, GAGP-MP outperforms
+all evaluated MVSP and EM-MVSP configurations from $-5$ to $15$~dB on 3GPP
+non-terrestrial network tapped delay line (NTN-TDL) profiles A, B, and
+C~\cite{3gpp38811}, achieving NMSE gains of $4.14$, $4.05$, and $5.92$~dB
+over that baseline at $15$~dB, respectively.
 
 \end{enumerate}
 

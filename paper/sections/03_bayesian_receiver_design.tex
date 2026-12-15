@@ -2,7 +2,7 @@
 \label{sec:algorithm}
 \label{sec:receiver-structure}
 
-For fixed inter-frame phases, the observations couple the devices
+For fixed effective pilots, the observations couple the device channels
 linearly, while the relation $\mathbf X_k=\alpha_k\mathbf H_k$ holds
 separately for each device. The factor graph in
 Fig.~\ref{fig:receiver-structure} thus leads to a linear estimator
@@ -43,12 +43,12 @@ $\overline{\mathbf A}\mathbf X$, neglecting the residual term
 $\sum_{k,\ell}\alpha_k(\mathbf A_{k\ell}-\overline{\mathbf A}_k)\mathbf H_{k\ell}$.
 
 When the noise power is unknown, we estimate it on the original
-observation scale. Under spatially white noise and signal rank below $M$,
-the smallest population eigenvalues equal $\sigma^2$. For $QN>M$, let
-$\lambda_1\ge\cdots\ge\lambda_M$ be the eigenvalues of
-$(QN)^{-1}\sum_q\mathbf Y_q\mathbf Y_q^{\mathsf H}$. The minimum
-description length criterion~\cite{wax1985} selects the rank
-$\widehat r$, giving
+observation scale. Under spatially white noise and when the spatial signal
+covariance has rank less than $M$, the smallest population eigenvalues equal
+$\sigma^2$. For $QN>M$, let $\lambda_1\ge\cdots\ge\lambda_M$ be the
+eigenvalues of $(QN)^{-1}\sum_q\mathbf Y_q\mathbf Y_q^{\mathsf H}$. The
+minimum description length criterion~\cite{wax1985} selects the rank
+$\widehat r$, yielding
 \begin{equation}
  \widehat\sigma^2=\frac{1}{M-\widehat r}
                \sum_{m=\widehat r+1}^M\lambda_m .
@@ -94,9 +94,9 @@ posterior variance across the $KN$ rows are
 \end{align}
 For positive prior and noise variances and nonzero pilots,
 $0<v^{\rm lin}<v^{\rm pri}$. Dividing the Gaussian belief with
-covariance $v^{\rm lin}\I_{KN}$ by the prior gives the extrinsic
-message to the joint denoiser. Using subscript $k$ for the $N$ rows
-of device $k$, we obtain
+covariance $v^{\rm lin}\I_{KN}$ by the prior yields the extrinsic
+message to the joint denoiser (before damping in Section~\ref{sec:schedule}).
+Using subscript $k$ for the $N$ rows of device $k$, we obtain
 \begin{align}
  v&\leftarrow\bigl[(v^{\rm lin})^{-1}-(v^{\rm pri})^{-1}\bigr]^{-1},
  \label{eq:linear-extrinsic}\\
@@ -150,13 +150,13 @@ $\tau^{\rm post}$, where
  (\vect(\mathbf H_k)\mid\mathbf R_k,\alpha_k=1).
  \label{eq:conditional-channel-variance}
 \end{align}
-The networks in Section~\ref{sec:score-denoising} estimate these
-two moments. The pilot likelihood and phase updates in
+The networks in Section~\ref{sec:score-denoising} estimate the posterior
+mean and average variance. The pilot likelihood and phase updates in
 Sections~\ref{sec:density-ratio} and~\ref{sec:phase-estimation}
 supply the activity probability $p_k$. The resulting belief for
 $\mathbf X_k$ assigns mass $1-p_k$ to zero and weight $p_k$ to
 the active Gaussian component. The laws of total expectation and
-variance~\cite{cai2026} give
+variance~\cite{cai2026} yield
 \begin{align}
  \overline{\mathbf X}_k&=p_k\mathbf H_k^{\rm post},
  \label{eq:mixture}\\
@@ -170,7 +170,8 @@ activity uncertainty, respectively.
 
 For $0<v^{\rm post}<v$, Gaussian division as in
 \eqref{eq:linear-extrinsic}--\eqref{eq:linear-extrinsic-mean}
-gives the prior for the next linear estimation step,
+yields the prior for the next linear estimation step (before damping
+in Section~\ref{sec:schedule}),
 \begin{align}
  v^{\rm pri}
  &\leftarrow\bigl[(v^{\rm post})^{-1}-v^{-1}\bigr]^{-1},
