@@ -1,4 +1,4 @@
-% Keep each group together and let IEEEtran place it after its call in Section VI.
+% Keep each group together and let IEEEtran place it after the float call.
 \makeatletter
 \newcommand{\simulationtable}{%
   \def\@captype{table}%
@@ -8,9 +8,9 @@
 \newcommand{\singlecolumnplot}[1]{\includegraphics[trim=0 7.5bp 0 1.5bp,clip,width=0.95\columnwidth]{#1}}
 
 \newcommand{\simulationSettings}{%
-\begin{figure*}[t]
-\begin{minipage}[t]{\columnwidth}
-\vspace{0pt}\centering
+\begin{figure*}[!t]
+\begin{minipage}[c]{\columnwidth}
+\centering
 \begingroup
 \simulationtable
 \caption{Simulation Parameters}
@@ -30,43 +30,99 @@ UPA $M_y\times M_z$ & $4\times4$ & Diff.-delay range & $[0,699]~\mu$s \\
 Spacing $d_y,d_z$ & $\lambda/2$ & Doppler range & $[-41,41]$~kHz \\
 Channel profile & NTN-TDL-D & Delay spread & $[30,50]$~ns \\
 Rician factor & $11.707$~dB & Default $(K,Q,p)$ & $(40,12,0.1)$ \\
+Directions $B$ & $37$ & Delays $J$ & $28$ \\
+Phase bins $B_0$ & $128$ & FFT length $B_p$ & $1024$ \\
 \bottomrule
 \end{tabular}
-\par\endgroup\par\vspace{20pt}
+\par\endgroup
+\end{minipage}\hfill
+\begin{minipage}[c]{\columnwidth}
+\centering
 \begingroup
 \simulationtable
-\caption{Multiscale Backbone of the Two Networks}
+\caption{Network Architectures}
 \label{tab:network-architectures}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lcc@{}}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcc@{}}
 \toprule
-Layer or stage & Channels & Map size \\
+Layer or stage & Mean $\mathbf h_\theta$ & Variance $\mathbf s_\psi$ \\
 \midrule
-Input features & $128$ & $N\times N$ \\
-Residual stages 1--2 & $128,256$ & $N\times N,\,N/2\times N/2$ \\
-Residual stages 3--4 (dil. 2, 4) & $256,256$ & $N/2\times N/2$ \\
-Refinement blocks 1--3 & $256,256,128$ & $N/2\times N/2$ \\
-Refinement block 4 & $128$ & $N\times N$ \\
-Output convolution & $2M$ & $N\times N$ \\
+Input convolution & \multicolumn{2}{c}{$3\times3$, 128 channels} \\
+DAFT filters & 2 diagonal filters & \textemdash{} \\
+Antenna attention & 2 heads, $3\times3$, $\kappa=4$ & \textemdash{} \\
+Spatial-temporal branch & $3\times3$, SiLU, $3\times3$ & \textemdash{} \\
+Feature fusion & $1\times1$, 128 channels & \textemdash{} \\
+Residual stage 1 & \multicolumn{2}{c}{128 channels, $N\times N$} \\
+Residual stage 2 & \multicolumn{2}{c}{256 channels, $N/2\times N/2$} \\
+Residual stages 3--4 & \multicolumn{2}{c}{256 channels, dilation 2 and 4} \\
+Refinement blocks 1--3 & \multicolumn{2}{c}{256, 256, 128 channels} \\
+Refinement block 4 & \multicolumn{2}{c}{128 channels, $N\times N$} \\
+Output convolution & \multicolumn{2}{c}{$3\times3$, $2M$ channels} \\
 \bottomrule
-\end{tabular}
-\par\endgroup\par\vspace{20pt}
+\end{tabular*}
+\par\endgroup
+\end{minipage}
+\end{figure*}%
+}
+
+\newcommand{\simulationMismatch}{%
+\begin{figure*}[!t]
 \centering
-\singlecolumnplot{gagp_20261214/channel_denoising.pdf}
-\caption{Channel denoising performance under AWGN.}
-\label{fig:cstmp-denoising}
+\begin{minipage}[t]{\columnwidth}
+\centering
+\singlecolumnplot{gagp_20261215/prop2_aer.pdf}\\[-2pt]
+{\footnotesize (a) Activity detection}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\centering
+\singlecolumnplot{gagp_20261215/prop2_nmse.pdf}\\[-2pt]
+{\footnotesize (b) Channel estimation}
+\end{minipage}
+\caption{Comparison of three grids on NTN-TDL-D. Horizontal lines in (b) give the NMSE limits from Proposition~\ref{prop:grid-activity}.}
+\label{fig:prop-grid}
+\end{figure*}%
+}
+
+\newcommand{\simulationPilots}{%
+\begin{figure*}[!t]
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{gagp_20261215/fig05_pilot.pdf}
+\caption{NMSE versus the number of pilot frames at $0$~dB.}
+\label{fig:cstmp-pilots}
 \end{minipage}\hfill
 \begin{minipage}[t]{\columnwidth}
 \vspace{0pt}\centering
-\singlecolumnplot{gagp_20261214/fig05_pilot.pdf}
-\caption{NMSE versus the number of pilot frames at $0$~dB.}
-\label{fig:cstmp-pilots}\par\vspace{7pt}
-\centering
 \singlecolumnplot{gagp_20261214/fig06_convergence.pdf}
 \caption{NMSE versus iteration number at $-6$~dB.}
-\label{fig:cstmp-convergence}\par\vspace{7pt}
+\label{fig:cstmp-convergence}
+\end{minipage}
+\end{figure*}%
+}
+
+\newcommand{\simulationSNR}{%
+\begin{figure*}[!t]
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{gagp_20261215/fig09_snr_nmse.pdf}
+\caption{NMSE versus SNR with $Q=12$ and $p=0.1$.}
+\label{fig:cstmp-snr}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\singlecolumnplot{gagp_20261215/fig10_snr_aer.pdf}
+\caption{AER versus SNR with $Q=12$ and $p=0.1$.}
+\label{fig:snr-aer}
+\end{minipage}
+\end{figure*}%
+}
+
+\newcommand{\simulationCost}{%
+\par\medskip\noindent
+\begin{minipage}{\columnwidth}
+\def\@captype{figure}\centering
 \begingroup
 \simulationtable
 \caption{Estimation Accuracy and Computational Cost at $-6$~dB}
@@ -93,30 +149,19 @@ Grid sizes exclude the 128 phase bins. GP-MP uses eight delay--Doppler
 points for spatial processing in each activity update. Averages are over 100 realizations.
 \end{minipage}
 \par\endgroup
-\end{minipage}
-\end{figure*}%
-}
-
-\newcommand{\simulationSweeps}{%
-\begin{figure*}[t]
+\end{minipage}\par\medskip}
+\newcommand{\simulationLoad}{%
+\begin{figure*}[!t]
 \begin{minipage}[t]{\columnwidth}
 \vspace{0pt}\centering
-\singlecolumnplot{gagp_20261214/fig09_snr_nmse.pdf}
-\caption{NMSE versus SNR with $Q=12$ and $p=0.1$.}
-\label{fig:cstmp-snr}\par\vspace{10pt}
-\centering
-\singlecolumnplot{gagp_20261214/fig10_snr_aer.pdf}
-\caption{AER versus SNR with $Q=12$ and $p=0.1$ ($1{,}000$ realizations per point).}
-\label{fig:snr-aer}
+\singlecolumnplot{gagp_20261215/fig11_activity_nmse.pdf}
+\caption{NMSE versus device activity probability at $0$~dB.}
+\label{fig:cstmp-activity}
 \end{minipage}\hfill
 \begin{minipage}[t]{\columnwidth}
 \vspace{0pt}\centering
-\singlecolumnplot{gagp_20261214/fig11_activity_nmse.pdf}
-\caption{NMSE versus device activity probability at $0$~dB.}
-\label{fig:cstmp-activity}\par\vspace{10pt}
-\centering
-\singlecolumnplot{gagp_20261214/fig12_activity_aer.pdf}
-\caption{AER versus device activity probability at $-4$~dB with $Q=12$ ($1{,}000$ realizations per point).}
+\singlecolumnplot{gagp_20261215/fig12_activity_aer.pdf}
+\caption{AER versus device activity probability at $-4$~dB with $Q=12$.}
 \label{fig:load-aer}
 \end{minipage}
 \end{figure*}%

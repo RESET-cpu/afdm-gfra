@@ -2,18 +2,15 @@
 \label{sec:algorithm}
 \label{sec:receiver-structure}
 
-For fixed inter-frame phases, the multi-frame pilot observations couple
-the $K$ devices linearly, whereas the sparsity constraint
-$\mathbf X_k=\alpha_k\mathbf H_k$ decouples across devices. As
-illustrated in Fig.~\ref{fig:receiver-structure}, this factorization
-motivates an iterative receiver that alternates between a linear
-estimator, which separates the device signals, and a joint denoiser,
-which combines the channel prior with the activity probabilities. The
-two modules exchange Gaussian messages via expectation propagation
-(EP)~\cite{minka2001,ma2015,cai2026}, while the updated channel
-estimates predict multiuser interference for subsequent activity and
-phase updates. Table~\ref{tab:message-notation} summarizes the
-message-passing variables.
+For fixed inter-frame phases, the observations couple the devices
+linearly, while the relation $\mathbf X_k=\alpha_k\mathbf H_k$ holds
+separately for each device. The factor graph in
+Fig.~\ref{fig:receiver-structure} thus leads to a linear estimator
+and a joint denoiser. They exchange Gaussian messages by expectation
+propagation~\cite{minka2001,ma2015,cai2026}. The receiver also uses
+the channel estimates to cancel interference before detecting activity
+and estimating the inter-frame phases.
+Table~\ref{tab:message-notation} lists the message variables.
 
 \begin{figure}[!t]
 \centering
@@ -22,6 +19,92 @@ message-passing variables.
 Circles and squares denote variables and factors, respectively.}
 \label{fig:receiver-structure}
 \end{figure}
+
+\subsection{Observation Model for Channel Estimation}
+\label{sec:linear-estimation}
+
+All paths of device $k$ share the satellite Doppler shift
+in \eqref{eq:doppler-geometry}~\cite{you2020leo}. The relative phase
+accumulated by paths $\ell$ and $r$ over a block is
+$2\pi(Q-1)T_{\rm frame}(\delta\nu_{k\ell}-\delta\nu_{kr})$.
+When this spread is small, we approximate the path rotations by a
+common increment $\beta_k$. With
+$\mathbf f(\beta)=[1,e^{\mathrm j\beta},\ldots,e^{\mathrm j(Q-1)\beta}]^{\mathsf T}$,
+the estimated pilot block is
+\begin{equation}
+ \overline{\mathbf A}_k=\diag(\mathbf f(\widehat\beta_k))\mathbf P_k,
+ \label{eq:common-pilot}
+\end{equation}
+and we collect all blocks into
+$\overline{\mathbf A}=[\overline{\mathbf A}_1,\ldots,\overline{\mathbf A}_K]
+\in\mathbb C^{Q\times KN}$. Accordingly, the linear estimator
+approximates the noiseless signal in \eqref{eq:mmv} by
+$\overline{\mathbf A}\mathbf X$, neglecting the residual term
+$\sum_{k,\ell}\alpha_k(\mathbf A_{k\ell}-\overline{\mathbf A}_k)\mathbf H_{k\ell}$.
+
+When the noise power is unknown, we estimate it on the original
+observation scale. Under spatially white noise and signal rank below $M$,
+the smallest population eigenvalues equal $\sigma^2$. For $QN>M$, let
+$\lambda_1\ge\cdots\ge\lambda_M$ be the eigenvalues of
+$(QN)^{-1}\sum_q\mathbf Y_q\mathbf Y_q^{\mathsf H}$. The minimum
+description length criterion~\cite{wax1985} selects the rank
+$\widehat r$, giving
+\begin{equation}
+ \widehat\sigma^2=\frac{1}{M-\widehat r}
+               \sum_{m=\widehat r+1}^M\lambda_m .
+ \label{eq:mdl}
+\end{equation}
+
+Let $s$ be the channel root-mean-square amplitude used for training.
+We express $\mathbf Y$ and the channels in units of $s$ and divide
+the noise and path powers by $s^2$, leaving the pilots unchanged.
+For fixed effective pilots, the likelihood under the common phase
+approximation is
+\begin{equation*}
+ p(\mathbf Y\mid\mathbf X,\overline{\mathbf A})
+ =\frac{\exp\!\left(-\|\mathbf Y-\overline{\mathbf A}\mathbf X\|_F^2/\sigma_n^2\right)}
+ {(\pi\sigma_n^2)^{QMN}},
+\end{equation*}
+where $\sigma_n^2=\widehat\sigma^2/s^2$.
+For nonempty blocks, we approximate the activity prior by independent
+Bernoulli distributions with the conditional marginal $\rho$.
+
+\subsection{Linear Estimation and Extrinsic Information}
+
+We match the mean and average variance per complex
+coefficient~\cite{minka2001,ma2015,cai2026}. Given the Gaussian prior
+with mean $\mathbf X^{\rm pri}$ and variance $v^{\rm pri}$, the linear
+MMSE estimator applies the same filter
+\begin{equation}
+ \mathbf L=v^{\rm pri}\overline{\mathbf A}^{\mathsf H}
+ \bigl(v^{\rm pri}\overline{\mathbf A}\overline{\mathbf A}^{\mathsf H}
+       +\sigma_n^2\I_Q\bigr)^{-1}
+ \label{eq:linear-filter}
+\end{equation}
+to all $MN$ columns. The resulting posterior mean and average
+posterior variance across the $KN$ rows are
+\begin{align}
+ \mathbf X^{\rm lin}
+ &=\mathbf X^{\rm pri}
+   +\mathbf L(\mathbf Y-\overline{\mathbf A}\mathbf X^{\rm pri}),
+ \label{eq:linear-mean}\\
+ v^{\rm lin}
+ &=v^{\rm pri}\left(1-\frac{\tr(\mathbf L\overline{\mathbf A})}{KN}\right).
+ \label{eq:linear-variance}
+\end{align}
+For positive prior and noise variances and nonzero pilots,
+$0<v^{\rm lin}<v^{\rm pri}$. Dividing the Gaussian belief with
+covariance $v^{\rm lin}\I_{KN}$ by the prior gives the extrinsic
+message to the joint denoiser. Using subscript $k$ for the $N$ rows
+of device $k$, we obtain
+\begin{align}
+ v&\leftarrow\bigl[(v^{\rm lin})^{-1}-(v^{\rm pri})^{-1}\bigr]^{-1},
+ \label{eq:linear-extrinsic}\\
+ \mathbf R_k&\leftarrow v\left(
+   \frac{\mathbf X_k^{\rm lin}}{v^{\rm lin}}
+  -\frac{\mathbf X_k^{\rm pri}}{v^{\rm pri}}\right).
+ \label{eq:linear-extrinsic-mean}
+\end{align}
 
 \begin{table}[!t]
 \caption{Summary of Message-Passing Variables}
@@ -35,136 +118,30 @@ Circles and squares denote variables and factors, respectively.}
 Symbol & Description \\
 \midrule
 $\overline{\mathbf A},\sigma_n^2$ & Effective pilot matrix and normalized noise variance \\
-$\mathbf X^{\rm pri},v^{\rm pri}$ & Prior mean and variance at the linear estimator \\
-$\mathbf X_{\mathsf A}^{\rm post},v_{\mathsf A}^{\rm post}$ & Linear estimator posterior mean and variance \\
-$\mathbf X_{\mathsf A}^{\rm ext},v_{\mathsf A}^{\rm ext}$ & Linear estimator extrinsic mean and variance \\
-$\mathbf R_k,v$ & Pseudo-observation mean and variance for device $k$ \\
-$\mathbf H_k^{\rm post},\tau^{\rm post}$ & Posterior channel mean and variance under $\alpha_k=1$ \\
-$\mathbf H_k^{\rm ext},\tau^{\rm ext}$ & Gaussian site mean and variance for channel prior \\
-$p_k$ & Damped device activity probability \\
-$\overline{\mathbf X}_k,v^{\rm post}$ & Joint posterior mean and average variance of $\mathbf X_k$ \\
-$\mathbf X_k^{\rm ext},v^{\rm ext}$ & Joint denoiser extrinsic mean and variance \\
+$\mathbf X^{\rm pri},v^{\rm pri}$ & Prior mean and variance for linear estimation \\
+$\mathbf X^{\rm lin},v^{\rm lin}$ & Linear MMSE estimate and average posterior variance \\
+$\mathbf R_k,v$ & Pseudo-observation and its noise variance \\
+$\mathbf H_k^{\rm post},\tau^{\rm post}$ & Channel mean and average variance under $\alpha_k=1$ \\
+$p_k$ & Device activity probability \\
+$\overline{\mathbf X}_k,v^{\rm post}$ & Mean of $\mathbf X_k$ and variance averaged over $k$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Observation Model for Channel Estimation}
-\label{sec:linear-estimation}
-
-In \eqref{eq:doppler-geometry}, the satellite contribution to
-$\nu_{k\ell}$ is common to all paths of device $k$~\cite{you2020leo}.
-Before reduction modulo $2\pi$, the relative phase accumulated between
-paths $\ell$ and $r$ over the block is
-$2\pi(Q-1)T_{\rm frame}(\delta\nu_{k\ell}-\delta\nu_{kr})$.
-When this spread is small, a single phase increment $\beta_k$ captures
-the dominant variation across frames. Defining
-$\mathbf f(\beta)=[1,e^{\mathrm j\beta},\ldots,
-e^{\mathrm j(Q-1)\beta}]^{\mathsf T}$, the current phase estimates
-$\{\widehat\beta_k\}_{k=1}^K$ specify the effective pilot block of
-device $k$ as
-\begin{equation}
- \overline{\mathbf A}_k=\diag(\mathbf f(\widehat\beta_k))\mathbf P_k,
- \label{eq:common-pilot}
-\end{equation}
-and we collect all blocks into
-$\overline{\mathbf A}=[\overline{\mathbf A}_1,\ldots,\overline{\mathbf A}_K]
-\in\mathbb C^{Q\times KN}$. Accordingly, the linear estimator
-approximates the noiseless signal in \eqref{eq:mmv} by
-$\overline{\mathbf A}\mathbf X$, neglecting the residual term
-$\sum_{k,\ell}\alpha_k(\mathbf A_{k\ell}-\overline{\mathbf A}_k)\mathbf H_{k\ell}$.
-
-Before normalizing the signals, we determine the noise variance on the
-original observation scale. When $\sigma^2$ is unknown, we estimate it
-via the minimum description length (MDL) criterion~\cite{wax1985}:
-under spatially white noise and a signal subspace of dimension less
-than $M$, the smallest population eigenvalues equal $\sigma^2$.
-Specifically, for $QN>M$, let $\lambda_1\ge\cdots\ge\lambda_M$ denote
-the eigenvalues of $(QN)^{-1}\sum_q\mathbf Y_q\mathbf Y_q^{\mathsf H}$.
-With the signal rank $\widehat r$ selected by MDL, the noise variance
-estimate is
-\begin{equation}
- \widehat\sigma^2=\frac{1}{M-\widehat r}
-               \sum_{m=\widehat r+1}^M\lambda_m .
- \label{eq:mdl}
-\end{equation}
-When $\sigma^2$ is known, we directly set $\widehat\sigma^2=\sigma^2$.
-
-Let $s>0$ denote the fixed channel normalization scale used during
-training. Henceforth, $\mathbf Y$, the channel matrices, and their
-estimates are expressed in units of $s$, whereas the normalized noise
-variance is $\sigma_n^2=\widehat\sigma^2/s^2$, the nominal path powers
-are divided by $s^2$, and the pilots remain unchanged. Setting
-$\mathbf y=\vect(\mathbf Y)$, the resulting approximate likelihood is
-\begin{equation*}
- q_{\mathbf y}(\mathbf X)=\CN\bigl(\mathbf y;
- \vect(\overline{\mathbf A}\mathbf X),\sigma_n^2\I_{QMN}\bigr).
-\end{equation*}
-As shown in Fig.~\ref{fig:receiver-structure}, both the channel and
-activity priors factorize across devices. For nonempty blocks, we
-approximate the joint activity prior by independent Bernoulli
-distributions with marginal probability $\rho$.
-
-\subsection{Linear Estimation and Extrinsic Information}
-
-To exchange Gaussian messages between the two modules, we match the
-mean and the average variance per complex coefficient~\cite{minka2001,ma2015,cai2026}.
-Let $\mathbf X^{\rm pri}$ and $v^{\rm pri}$ denote the prior mean and
-variance entering the linear estimator. Since the noise is white across
-columns, the linear MMSE estimator applies the same filter matrix
-\begin{equation}
- \mathbf L=v^{\rm pri}\overline{\mathbf A}^{\mathsf H}
- \bigl(v^{\rm pri}\overline{\mathbf A}\overline{\mathbf A}^{\mathsf H}
-       +\sigma_n^2\I_Q\bigr)^{-1}
- \label{eq:linear-filter}
-\end{equation}
-to all $MN$ columns. The resulting posterior mean and average
-posterior variance across the $KN$ rows are
-\begin{align}
- \mathbf X_{\mathsf A}^{\rm post}
- &=\mathbf X^{\rm pri}
-   +\mathbf L(\mathbf Y-\overline{\mathbf A}\mathbf X^{\rm pri}),
- \label{eq:linear-mean}\\
- v_{\mathsf A}^{\rm post}
- &=v^{\rm pri}\left(1-\frac{\tr(\mathbf L\overline{\mathbf A})}{KN}\right).
- \label{eq:linear-variance}
-\end{align}
-Note that $0<v_{\mathsf A}^{\rm post}<v^{\rm pri}$ when
-$v^{\rm pri},\sigma_n^2>0$ and $\overline{\mathbf A}\ne\mathbf0$.
-
-Following EP, we project the posterior covariance onto
-$v_{\mathsf A}^{\rm post}\I_{KN}$ and divide the projected Gaussian
-belief by the incoming prior to obtain the extrinsic variance and mean:
-\begin{align}
- v_{\mathsf A}^{\rm ext}
- &=\bigl[(v_{\mathsf A}^{\rm post})^{-1}-(v^{\rm pri})^{-1}\bigr]^{-1},
- \label{eq:linear-extrinsic}\\
- \mathbf X_{\mathsf A}^{\rm ext}
- &=v_{\mathsf A}^{\rm ext}\left(
-   \frac{\mathbf X_{\mathsf A}^{\rm post}}{v_{\mathsf A}^{\rm post}}
-  -\frac{\mathbf X^{\rm pri}}{v^{\rm pri}}\right).
- \label{eq:linear-extrinsic-mean}
-\end{align}
-After damping $(\mathbf X_{\mathsf A}^{\rm ext},v_{\mathsf A}^{\rm ext})$
-as in Section~\ref{sec:schedule}, its $k$th block and common variance
-provide the input $(\mathbf R_k,v)$ to the joint denoiser.
-
 \subsection{Joint Denoising}
 \label{sec:joint-denoising}
 
-Owing to the scalar covariance approximation, the incoming Gaussian
-message factorizes across devices into decoupled AWGN
-pseudo-observations
+Under the scalar covariance approximation, the incoming message
+corresponds to a separate AWGN pseudo-observation for each device,
 \begin{equation}
  \mathbf R_k=\alpha_k\mathbf H_k+\mathbf W_k,\qquad
  \vect(\mathbf W_k)\sim\CN(\mathbf0,v\I_D).
  \label{eq:pseudo-awgn}
 \end{equation}
-Consequently, a single channel denoiser can be trained offline on noisy
-channels of individual active devices.
-
-Conditioned on $\alpha_k=1$, we approximate the channel posterior by a
-Gaussian distribution with mean $\mathbf H_k^{\rm post}$ and common
-variance $\tau^{\rm post}$, targeting the posterior mean and average variance
+A common denoiser can therefore be trained on individual active
+channels. Under activity, we approximate the channel posterior by a
+Gaussian with mean $\mathbf H_k^{\rm post}$ and common variance
+$\tau^{\rm post}$, where
 \begin{align}
  \mathbf H_k^{\rm post}&\approx
  \E[\mathbf H_k\mid\mathbf R_k,\alpha_k=1],
@@ -173,33 +150,13 @@ variance $\tau^{\rm post}$, targeting the posterior mean and average variance
  (\vect(\mathbf H_k)\mid\mathbf R_k,\alpha_k=1).
  \label{eq:conditional-channel-variance}
 \end{align}
-Section~\ref{sec:score-denoising} describes how two learned networks
-estimate these quantities. When $0<\tau^{\rm post}<v$, dividing this
-Gaussian belief by the incoming likelihood in \eqref{eq:pseudo-awgn}
-isolates a Gaussian site for the channel prior:
-\begin{align}
- \tau^{\rm ext}
- &=\bigl[(\tau^{\rm post})^{-1}-v^{-1}\bigr]^{-1},
- \label{eq:site-update}\\
- \mathbf H_k^{\rm ext}
- &=\tau^{\rm ext}\left(\frac{\mathbf H_k^{\rm post}}{\tau^{\rm post}}
-                         -\frac{\mathbf R_k}{v}\right).
- \label{eq:site-mean}
-\end{align}
-However, if $v$ lies outside the training range or the resulting site
-precision is nonpositive, we retain the previous Gaussian site;
-multiplying it with \eqref{eq:pseudo-awgn} yields the safeguarded
-variance $v\tau^{\rm ext}/(\tau^{\rm ext}+v)$ and mean
-$(\tau^{\rm ext}\mathbf R_k+v\mathbf H_k^{\rm ext})/(\tau^{\rm ext}+v)$.
-
-Next, let $p_k$ denote the activity probability updated from the
-received pilot frames in Sections~\ref{sec:density-ratio}
-and~\ref{sec:phase-estimation}. Combining $p_k$ with the Gaussian
-belief of $\mathbf H_k$ under $\alpha_k=1$ yields a
-Bernoulli--Gaussian belief for $\mathbf X_k$ that assigns mass $1-p_k$
-to zero and weight $p_k$ to the active Gaussian component. By the laws
-of total expectation and variance~\cite{cai2026}, the joint posterior
-mean and average variance across devices are
+The networks in Section~\ref{sec:score-denoising} estimate these
+two moments. The pilot likelihood and phase updates in
+Sections~\ref{sec:density-ratio} and~\ref{sec:phase-estimation}
+supply the activity probability $p_k$. The resulting belief for
+$\mathbf X_k$ assigns mass $1-p_k$ to zero and weight $p_k$ to
+the active Gaussian component. The laws of total expectation and
+variance~\cite{cai2026} give
 \begin{align}
  \overline{\mathbf X}_k&=p_k\mathbf H_k^{\rm post},
  \label{eq:mixture}\\
@@ -211,20 +168,15 @@ mean and average variance across devices are
 where the two terms account for channel uncertainty under activity and
 activity uncertainty, respectively.
 
-Finally, mirroring \eqref{eq:linear-extrinsic}--\eqref{eq:linear-extrinsic-mean},
-dividing the projected Gaussian belief by \eqref{eq:pseudo-awgn} yields
-the extrinsic variance and mean passed back to the linear estimator:
+For $0<v^{\rm post}<v$, Gaussian division as in
+\eqref{eq:linear-extrinsic}--\eqref{eq:linear-extrinsic-mean}
+gives the prior for the next linear estimation step,
 \begin{align}
- v^{\rm ext}
- &=\bigl[(v^{\rm post})^{-1}-v^{-1}\bigr]^{-1},
+ v^{\rm pri}
+ &\leftarrow\bigl[(v^{\rm post})^{-1}-v^{-1}\bigr]^{-1},
  \label{eq:nonlinear-extrinsic}\\
- \mathbf X_k^{\rm ext}
- &=v^{\rm ext}\left(\frac{\overline{\mathbf X}_k}{v^{\rm post}}
+ \mathbf X_k^{\rm pri}
+ &\leftarrow v^{\rm pri}\left(\frac{\overline{\mathbf X}_k}{v^{\rm post}}
                     -\frac{\mathbf R_k}{v}\right).
  \label{eq:nonlinear-extrinsic-mean}
 \end{align}
-To ensure positive extrinsic variance, we clip $v^{\rm post}/v$ to a
-closed subinterval of $(0,1)$ before division. After damping,
-$(\{\mathbf X_k^{\rm ext}\},v^{\rm ext})$ provides the next prior
-$(\mathbf X^{\rm pri},v^{\rm pri})$, while $\overline{\mathbf X}_k$
-predicts the contribution of device $k$ to each pilot frame.

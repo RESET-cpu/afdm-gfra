@@ -32,36 +32,34 @@ system. The satellite moves along the local negative $z$-axis.}
 
 We model the terrestrial--satellite link (TSL) as a superposition
 of delayed and Doppler-shifted paths~\cite{shen2025,huang2026,li2023}.
-The small angular spread
-at the satellite allows us to use one array response vector
-$\mathbf a_k$ for all $L_k$ paths of device $k$~\cite{you2020leo}.
-Over a block of $Q$ frames, we assume approximately constant path
-gains, delays, Doppler shifts, and array responses. With block time
-$t_{\rm c}$ measured from the start of the first frame after common
-delay compensation, the channel impulse response is
+The small angular spread at the satellite allows all $L_k$ paths of
+device $k$ to share one array response $\mathbf a_k$~\cite{you2020leo}.
+Over $Q$ frames, we assume approximately constant path gains, delays,
+Doppler shifts, and array responses. Measuring $t_{\rm c}$ from the
+start of the first frame after common delay compensation, we write
+the channel impulse response as
 \begin{equation}
  \mathbf h_k(t_{\rm c},\tau)
  =\mathbf a_k\sum_{\ell=1}^{L_k}g_{k\ell}
  e^{\mathrm j2\pi\nu_{k\ell} t_{\rm c}}\delta(\tau-\tau_{k\ell}),
  \label{eq:physical-channel}
 \end{equation}
-where $g_{k\ell}$, $\tau_{k\ell}=\widetilde\tau_{k\ell}-\tau_{\rm c}$,
-and $\nu_{k\ell}$ denote the gain, differential delay, and Doppler shift
-of the $\ell$th path, respectively,
-$\widetilde\tau_{k\ell}$ is its propagation delay, $\delta(\cdot)$ is the
-Dirac delta function, and $\mathrm j^2=-1$. Different paths may share a
-delay~\cite{3gpp38811}.
+where $g_{k\ell}$, $\tau_{k\ell}$, and $\nu_{k\ell}$ are the gain,
+delay relative to $\tau_{\rm c}$, and Doppler shift of path $\ell$.
+Here $\delta(\cdot)$ denotes the Dirac delta function and $\mathrm j^2=-1$.
+Different paths may share a delay~\cite{3gpp38811}.
 The UPA response vector $\mathbf a_k\in\mathbb C^M$ has entries
 \begin{equation}
  [\mathbf a_k]_{n_z+M_zn_y}
  =e^{\mathrm j2\pi(d_yn_y\mu_{y,k}+d_zn_z\mu_{z,k})/\lambda},
  \label{eq:upa}
 \end{equation}
-for $n_z=0,\ldots,M_z-1$ and $n_y=0,\ldots,M_y-1$, where $\lambda$ is the
-wavelength, $d_y$ and $d_z$ are the spacings between adjacent antennas
-along the $y$- and $z$-axes, respectively, and $\mu_{y,k}$ and $\mu_{z,k}$
-are the direction cosines of the unit vector $\mathbf u_k$ from the
-satellite to device $k$. With the satellite velocity $\mathbf v_{\rm s}$ directed
+for $n_z=0,\ldots,M_z-1$ and $n_y=0,\ldots,M_y-1$. Here
+$\lambda=c/f_c$ is the carrier wavelength, and $d_y$ and $d_z$ are
+the antenna spacings along the two axes. The direction cosines
+$\mu_{y,k}$ and $\mu_{z,k}$ are the corresponding components of
+the unit vector $\mathbf u_k$ from the satellite to device $k$.
+With the satellite velocity $\mathbf v_{\rm s}$ directed
 along the negative $z$-axis, the path Doppler shift is~\cite{ren2025,you2020leo}
 \begin{equation}
  \nu_{k\ell}=\nu_k^{\rm sat}+\delta\nu_{k\ell},\qquad
@@ -80,30 +78,16 @@ geometry, the device directions are unknown.
 \subsection{Transmission Scheme}
 \label{sec:transmission-scheme}
 
-Each frame occupies $N$ chirp subcarriers. In frame $q\in\{0,\ldots,Q-1\}$, device $k$ transmits the
-pilot vector $\mathbf p_{qk}\in\mathbb C^N$ with energy
-$\|\mathbf p_{qk}\|^2=E_p$.
+Each frame contains $N$ chirp subcarriers. Device $k$ transmits
+$\mathbf p_{qk}\in\mathbb C^N$ with $\|\mathbf p_{qk}\|^2=E_p$
+in frame $q$. Let $\mathbf P_k=[\mathbf p_{0k},\ldots,\mathbf p_{Q-1,k}]^{\mathsf T}$.
+For $Q\le KN$, we use a partial discrete Fourier transform (DFT)
+pilot matrix $\mathbf P=[\mathbf P_1,\ldots,\mathbf P_K]$
+with $\mathbf P\mathbf P^{\mathsf H}=KE_p\I_Q$.
 
-Let $\mathbf P_k=[\mathbf p_{0k},\ldots,\mathbf p_{Q-1,k}]^{\mathsf T}\in\mathbb C^{Q\times N}$
-denote the pilot matrix of device $k$.
-For $Q\leq KN$, we construct the overall pilot matrix
-$\mathbf P=[\mathbf P_1,\ldots,\mathbf P_K]\in\mathbb C^{Q\times KN}$
-by randomly selecting $Q$ distinct rows of a $KN\times KN$ discrete
-Fourier transform (DFT) matrix, followed by a random column permutation
-and independent phase rotations of the columns.
-With each entry scaled to have magnitude $\sqrt{E_p/N}$, this matrix
-satisfies $\mathbf P\mathbf P^{\mathsf H}=KE_p\I_Q$.
-
-Device $k$ applies the inverse discrete affine Fourier transform
-(IDAFT) \cite{bemani2022} to $\mathbf p_{qk}$ to obtain the time-domain samples
-\begin{equation}
- s_{qk}[t]=\frac{1}{\sqrt N}\sum_{n=0}^{N-1}
- [\mathbf p_{qk}]_ne^{\mathrm j2\pi(c_1t^2+c_2n^2+nt/N)},
- \label{eq:afdm-time-signal}
-\end{equation}
-where $t=0,\ldots,N-1$, and $c_1$ and $c_2$ are AFDM modulation
-parameters.
-The corresponding DAFT matrix is
+The inverse DAFT produces the time-domain samples
+$\mathbf F_{\rm A}^{\mathsf H}\mathbf p_{qk}$, where the DAFT matrix
+with chirp parameters $c_1$ and $c_2$ is~\cite{bemani2022}
 \begin{equation}
  \mathbf F_{\rm A}
  =\left[\frac{1}{\sqrt N}e^{-\mathrm j2\pi(c_2r^2+rt/N+c_1t^2)}
@@ -119,10 +103,9 @@ $T_{\rm frame}=(N+N_{\rm CPP})T_s$.
 We choose $N$ to be even and $2Nc_1$ to be a positive integer, so that
 the CPP reduces to a cyclic prefix \cite{bemani2022}.
 
-To describe fractional delays, we represent the transmitted waveform by
-periodic Fourier interpolation of the IDAFT samples. Let $\xi T_s$ denote
-the time relative to the start of the useful part of frame $q$.
-The transmit waveform is $\sum_{n=0}^{N-1}[\mathbf p_{qk}]_n\varphi_n(\xi)$
+We model fractional delays by periodic Fourier interpolation.
+At time $\xi T_s$ relative to the start of the useful part of
+frame $q$, the waveform is $\sum_n[\mathbf p_{qk}]_n\varphi_n(\xi)$
 for $-N_{\rm CPP}\leq\xi<N$, where
 \begin{equation}
  \varphi_n(\xi)=\frac{1}{\sqrt N}\sum_{m=0}^{N-1}
@@ -130,24 +113,14 @@ for $-N_{\rm CPP}\leq\xi<N$, where
  e^{\mathrm j2\pi m\xi/N}.
  \label{eq:continuous-waveform}
 \end{equation}
-Here, $\mathbf F$ is the unitary DFT matrix with entries
-$[\mathbf F]_{m,t}=N^{-1/2}e^{-\mathrm j2\pi mt/N}$.
-Thus $\varphi_n(\xi+N)=\varphi_n(\xi)$, and the waveform recovers
-\eqref{eq:afdm-time-signal} at integer sampling points.
-A delay of $dT_s$ multiplies the $m$th Fourier coefficient by
-$e^{-\mathrm j2\pi md/N}$, yielding the fractional-delay operator
-$\mathbf F^{\mathsf H}\diag\{e^{-\mathrm j2\pi md/N}\}_{m=0}^{N-1}\mathbf F$
-\cite{luo2026isac}.
+Here $\mathbf F$ is the unitary DFT matrix. Each $\varphi_n$ has period $N$,
+and a delay of $dT_s$ multiplies its $m$th Fourier coefficient by
+$e^{-\mathrm j2\pi md/N}$~\cite{luo2026isac}.
 
-At the receiver, the satellite samples the signal at intervals of $T_s$
-and discards the CPP of each frame, taking the $t$th useful sample of
-frame $q$ at $t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$ for
-$t=0,\ldots,N-1$. Applying $\mathbf F_{\rm A}$ to the $N$ useful samples
-at each antenna produces the demodulated output
-$\mathbf Y_q\in\mathbb C^{M\times N}$, with one row per receive antenna
-and one column per chirp subcarrier. Under this construction, the
-following proposition relates the effective channels across frames to
-the path channel matrices in the first frame.
+After removing the CPP, the satellite samples frame $q$ at
+$t_{\rm c}=(N_{\rm CPP}+t)T_s+qT_{\rm frame}$, $0\le t<N$.
+Applying the DAFT at each antenna gives
+$\mathbf Y_q\in\mathbb C^{M\times N}$, with one row per antenna.
 
 \begin{proposition}
 \label{prop:multiframe-channel}
@@ -202,41 +175,23 @@ phase rotations, the effective pilot matrix for path $\ell$ is
 \end{proposition}
 
 \begin{IEEEproof}
-For path $\ell$ of device $k$, let $d=\tau_{k\ell}/T_s$.
-Since $0\leq d\leq N_{\rm CPP}$, every useful sample satisfies
-$-N_{\rm CPP}\leq t-d<N$ and therefore depends only on the current frame.
-Applying the Doppler shift and DAFT to the delayed basis samples
-$\varphi_n(t-d)$ yields \eqref{eq:path-operator-system}, and
-multiplying by $g_{k\ell}$ and the array response leads to
-\eqref{eq:channel}.
-In frame $q$, the useful samples start at
-$N_{\rm CPP}T_s+qT_{\rm frame}$, so that
-\begin{equation*}
- \mathbf G\!\left(d,\nu_{k\ell};N_{\rm CPP}+\frac{qT_{\rm frame}}{T_s}\right)
- =e^{\mathrm jq\beta_{k\ell}}\mathbf G(d,\nu_{k\ell};N_{\rm CPP}).
-\end{equation*}
-Summing over the paths leads to \eqref{eq:twc-frame-channel}.
-Finally, absorbing the phase factor of each path into the corresponding
-pilot rows yields \eqref{eq:effective-pilot}.
+For $d=\tau_{k\ell}/T_s\le N_{\rm CPP}$, the delayed samples satisfy
+$-N_{\rm CPP}\le t-d<N$ and hence belong to the current frame.
+Applying the Doppler shift and DAFT to \eqref{eq:continuous-waveform}
+gives \eqref{eq:path-operator-system}. Stacking the antenna responses
+gives \eqref{eq:channel}. Advancing the sampling time by $qT_{\rm frame}$
+multiplies the Doppler term of path $\ell$ by $e^{\mathrm jq\beta_{k\ell}}$.
+Summing the paths gives \eqref{eq:twc-frame-channel}, and absorbing
+each rotation into the corresponding pilot row gives \eqref{eq:effective-pilot}.
 \end{IEEEproof}
 
-Note that if all paths of device $k$ share a common phase increment
-$\beta_k$, then \eqref{eq:twc-frame-channel} reduces to
-$\mathbf H_k^{(q)}=e^{\mathrm jq\beta_k}\mathbf H_k$.
-In general, however, the path-dependent terms $\delta\nu_{k\ell}$
-induce distinct phase increments across paths.
-
-To assess the channel variation within a block, consider a satellite
-in a circular orbit at an altitude of $600$~km and a stationary
-terrestrial device in the orbital plane. Assume a spherical Earth of
-radius $6371$~km and an approaching satellite at an initial
-elevation of $50^\circ$.
-With $N=16$, $N_{\rm CPP}=336$, and
-$\Delta f=30$~kHz, a block of $Q=12$ frames spans $8.80$~ms.
-At a carrier frequency of $2$~GHz, the Doppler shift and propagation
-delay vary by approximately $2.50$~Hz and $0.130~\mu$s ($<0.1T_s$),
-respectively. Approximating the Doppler shift by its initial value yields
-a phase deviation of approximately $0.069$~rad at the end of the block.
+To assess the quasi-static approximation, consider a satellite in
+a $600$~km circular orbit approaching a stationary device in the
+orbital plane. At an initial elevation of $50^\circ$, the delay and
+Doppler shift change by about $0.130~\mu$s ($<0.1T_s$) and $2.50$~Hz
+over the $8.80$~ms occupied by the $12$ frames in
+Table~\ref{tab:simulation-parameters}. Using the initial Doppler
+shift throughout the block gives a phase error of $0.069$~rad at its end.
 
 \subsection{Problem Formulation}
 
@@ -244,15 +199,15 @@ Stacking the demodulated observations from the $Q$ frames as
 $\mathbf Y=[\vect(\mathbf Y_0^{\mathsf T}),\ldots,
 \vect(\mathbf Y_{Q-1}^{\mathsf T})]^{\mathsf T}\in\mathbb C^{Q\times MN}$,
 Proposition~\ref{prop:multiframe-channel} yields the multiple
-measurement vector (MMV) observation model
+measurement vector model
 \begin{equation}
  \mathbf Y=\sum_{k=1}^K\alpha_k\sum_{\ell=1}^{L_k}
- \mathbf A_{k\ell}\mathbf H_{k\ell}+\mathbf W,
+ \mathbf A_{k\ell}\mathbf H_{k\ell}+\mathbf W.
  \label{eq:mmv}
 \end{equation}
-where the time-domain additive white Gaussian noise (AWGN) retains i.i.d.
-$\CN(0,\sigma^2)$ entries in $\mathbf W\in\mathbb C^{Q\times MN}$
-after the unitary DAFT.
+The unitary DAFT preserves the distribution of the additive white
+Gaussian noise (AWGN), so $\mathbf W\in\mathbb C^{Q\times MN}$
+has i.i.d. $\CN(0,\sigma^2)$ entries.
 
 For device $k$, we define the effective channel matrix incorporating
 activity as $\mathbf X_k=\alpha_k\mathbf H_k\in\mathbb C^{N\times MN}$
@@ -263,18 +218,16 @@ Increasing $Q$ provides $QMN$ observations of the same path matrices,
 whereas the number of unknown coefficients in the first-frame channel
 $\mathbf X$ remains $KMN^2$.
 
-Given $\mathbf Y$ and the pilots, we seek the posterior activity
-probability $\Pr(\alpha_k=1\mid\mathbf Y)$ and the minimum mean-squared
-error (MMSE) estimate $\E[\mathbf X_k\mid\mathbf Y]$ for each device.
-Since $\mathbf X_k$ vanishes under inactivity, these quantities satisfy
+Our goal is to detect device activity and obtain the minimum
+mean-squared error (MMSE) estimate of $\mathbf X_k$. Since
+$\mathbf X_k=\mathbf 0$ under inactivity,
 \begin{equation*}
  \E[\mathbf X_k\mid\mathbf Y]=
  \Pr(\alpha_k=1\mid\mathbf Y)\,
  \E[\mathbf H_k\mid\mathbf Y,\alpha_k=1].
 \end{equation*}
-We assume that device activity is independent of propagation. Moreover,
-since fractional delays or Doppler shifts can spread the energy of a
-path across multiple chirp subcarriers~\cite{huang2026}, we model the
-$D=MN^2$ coefficients of $\mathbf H_k$ jointly. Combining frames is
-nevertheless complicated by the dependence of the effective pilots in
-\eqref{eq:effective-pilot} on unknown path phases.
+We assume that activity is independent of propagation. Fractional
+delays and Doppler shifts spread path energy across chirp
+subcarriers~\cite{huang2026}, motivating joint estimation of the
+$D=MN^2$ entries of $\mathbf H_k$. This requires combining frames
+with unknown path phases in \eqref{eq:effective-pilot}.
