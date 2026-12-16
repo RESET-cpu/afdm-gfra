@@ -4,13 +4,11 @@
 \subsection{Inter-Frame Phase Estimation}
 \label{sec:phase-estimation}
 
-\subsubsection{Phase Estimate from the Pilot Likelihood}
-For $Q>1$, we fit a single phase increment to the $Q$ rotations
-by minimizing their mean-squared error under the conditional
-distribution in \eqref{eq:joint-evidence}. Since $\|\mathbf f(\beta)\|^2=Q$,
-this amounts to projecting the mean rotation vector onto
-$\{\mathbf f(\beta)\}$. The resulting estimate is
-$\beta_{\rm g}=\mathcal P\bigl(\sum_h\pi_{kh}\mathbf f(\beta_h)\bigr)$, where
+For $Q>1$, we fit a single rotation vector in \eqref{eq:common-pilot}
+to the candidates $\mathbf f(\beta_h)$ using the phase probabilities
+$\pi_{kh}$ in \eqref{eq:joint-evidence} as weights.
+Since $\|\mathbf f(\beta)\|^2=Q$, minimizing the mean squared error gives
+$\beta_{\rm g}=\mathcal P(\sum_h\pi_{kh}\mathbf f(\beta_h))$, where
 \begin{equation}
  \mathcal P(\mathbf m)\triangleq
  \arg\max_{\beta\in[-\pi,\pi)}
@@ -18,146 +16,154 @@ $\beta_{\rm g}=\mathcal P\bigl(\sum_h\pi_{kh}\mathbf f(\beta_h)\bigr)$, where
  \label{eq:phase-projection}
 \end{equation}
 We approximate \eqref{eq:phase-projection} by a $B_p$-point FFT
-followed by Newton refinement.
+followed by Newton iterations.
 
-\subsubsection{Phase Refinement from the Channel Posterior}
-The channel posterior provides a prediction of the received signal
-in each frame. Let a superscript $-$ denote the preceding iteration.
-Under activity, the predicted row before rotation is
-$\mathbf s_q=\mathbf p_{qk}^{\mathsf T}(\mathbf H_k^{\rm post})^-$.
-Writing $\mathbf v_q$ for row $q$ of $\mathbf V_k$, the mean
-correlation under the preceding belief is
-$z_q=p_k^-\mathbf v_q\mathbf s_q^{\mathsf H}$.
-We allow a common phase offset $\varphi$ in the channel estimate.
-For a trial increment $\beta$, the expected squared error is
+\begin{figure*}[!t]
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}
+\refstepcounter{algorithm}\label{alg:gagp-mp}
+\hrule height 0.8pt\vspace{2pt}
+\textbf{Algorithm \thealgorithm}\enspace GAGP-MP for JADCE\par
+\vspace{2pt}\hrule\vspace{2pt}
+\small
+\begin{algorithmic}[1]
+ \setlength{\itemsep}{2.9pt}
+ \Require $\mathbf Y$, $\{\mathbf P_k\}$, $\rho$, $s$, path powers, grids,
+  $\mathbf h_\theta$, $\mathbf s_\psi$, and $\sigma^2$ if known.
+ \Ensure $s\overline{\mathbf X}$, $\{p_k,\widehat\alpha_k\}_{k=1}^K$,
+  and $\{\widehat\beta_k\}_{k=1}^K$ for $Q>1$.
+ \State Estimate $\sigma^2$ by \eqref{eq:mdl} if unknown.
+  Normalize as in Section~\ref{sec:linear-estimation}.
+ \State Form the responses in \eqref{eq:paired-response} and set $\widehat{\mathbf Y}_k=\mathbf0$ for all $k$.
+ \State \textbf{Initialize} $\mathbf X^{\rm pri}=\mathbf0$ and $v^{\rm pri}=\rho\,\E\|\mathbf H_k\|_F^2/D$.
+ \State For $Q=1$, fix $\overline{\mathbf A}_k=\mathbf P_k$ and skip all phase updates.
+ \For{$i=1,2,\ldots$}
+  \State \textit{\% Activity and phase updates}
+  \State Compute $\mathbf E$ and $\mathbf V_k$ by \eqref{eq:pilot-residual}.
+  \State Update $\widetilde p_k$ and $\{\pi_{kh}\}_h$ by \eqref{eq:projected-residual}--\eqref{eq:joint-evidence}.
+  \State Obtain $\beta_k^\star$ by \eqref{eq:phase-projection} with refinement \eqref{eq:phase-step} for $i>1$.
+  \State Update $p_k$ and $\mathbf m_k$ by \eqref{eq:pilot-moments}.
+  \State Set $\widehat\beta_k=\mathcal P(\mathbf m_k)$ and form
+   $\overline{\mathbf A}_k$ by \eqref{eq:common-pilot}.
+  \State \textit{\% Linear estimation}
+  \State Compute $\mathbf X^{\rm lin}$ and $v^{\rm lin}$ by
+   \eqref{eq:linear-filter}--\eqref{eq:linear-variance}.
+  \State Update $\mathbf R_k$ and $v$ by
+   \eqref{eq:linear-extrinsic} and \eqref{eq:linear-extrinsic-mean} with damping.
+  \State \textit{\% Joint denoising}
+  \State Compute $\mathbf H_k^{\rm post}$ and $\tau_k^{\rm post}$
+   by \eqref{eq:mean-network} and \eqref{eq:variance-readout}.
+  \State Set $\tau^{\rm post}=K^{-1}\sum_k\tau_k^{\rm post}$.
+  \State Update $\overline{\mathbf X}$ and $v^{\rm post}$ by
+    \eqref{eq:mixture} and \eqref{eq:joint-average-variance}.
+  \State \textbf{break if} $i=100$ or
+   $\bigl(i>1\land\|\overline{\mathbf X}-\overline{\mathbf X}^-\|_F
+   <10^{-4}\|\overline{\mathbf X}^-\|_F\bigr)$.
+  \State Update $\mathbf X^{\rm pri}$ and $v^{\rm pri}$ by
+   \eqref{eq:nonlinear-extrinsic} and \eqref{eq:nonlinear-extrinsic-mean} with damping.
+  \State $\widehat{\mathbf Y}_k\gets\overline{\mathbf A}_k\overline{\mathbf X}_k$.
+ \EndFor
+ \State $\widehat\alpha_k\gets\mathbf1\{p_k\ge1/2\}$ for all $k$.
+\end{algorithmic}
+\vspace{2pt}\hrule height 0.8pt
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\vspace{0pt}\centering
+\simulationSettings
+\end{minipage}
+\end{figure*}
+
+Algorithm~\ref{alg:gagp-mp} uses $\beta_k^\star=\beta_{\rm g}$
+in the first iteration. Thereafter, we refine $\beta_{\rm g}$ by
+aligning the pilot predictions from the previous channel posterior
+(superscript $-$) with the residual $\mathbf V_k$ in \eqref{eq:pilot-residual}.
+Let $\mathbf v_q$ be row $q$ of $\mathbf V_k$ and
+$\mathbf s_q=\mathbf p_{qk}^{\mathsf T}(\mathbf H_k^{\rm post})^-$
+its prediction under activity before rotation.
+By \eqref{eq:conditional-mean}--\eqref{eq:mixture}, the posterior
+mean and second moment of the correlation
+$\mathbf v_q(\mathbf p_{qk}^{\mathsf T}\mathbf X_k)^{\mathsf H}$ are
 \begin{equation}
  \begin{aligned}
- &\sum_{q=0}^{Q-1}\E\|\mathbf v_q-e^{\mathrm j(\varphi+q\beta)}
-                      \mathbf p_{qk}^{\mathsf T}\mathbf X_k\|^2\\
- &\qquad=\text{const.}-2\Re\left\{e^{-\mathrm j\varphi}
-                   \sum_{q=0}^{Q-1} z_qe^{-\mathrm jq\beta}\right\}.
+ z_q&=p_k^-\mathbf v_q\mathbf s_q^{\mathsf H},\\
+ J_q&=p_k^-\left(|\mathbf v_q\mathbf s_q^{\mathsf H}|^2
+        +(\tau^{\rm post})^- E_p\|\mathbf v_q\|^2\right).
  \end{aligned}
- \label{eq:phase-error}
+ \label{eq:phase-second}
 \end{equation}
-The expected signal energy is independent of both phases.
-Minimizing \eqref{eq:phase-error} over $\varphi$ leaves the following
-objective to be maximized over $\beta$,
+For a rotation $e^{\mathrm j(\varphi+q\beta)}$ in frame $q$,
+minimizing the expected squared prediction error over the common
+phase offset $\varphi$ reduces the problem to maximizing
 \begin{equation}
  F(\beta)=\left|\sum_{q=0}^{Q-1} z_qe^{-\mathrm jq\beta}\right|.
  \label{eq:phase-objective}
 \end{equation}
 
-To refine $\beta_{\rm g}$, we construct a quadratic lower bound
-on $F$ using the second moment of the correlation. Under activity,
-$\mathbf p_{qk}^{\mathsf T}\mathbf X_k$ has mean $\mathbf s_q$ and
-covariance $(\tau^{\rm post})^- E_p\I_{MN}$, whereas under inactivity
-it equals $\mathbf0$. Hence,
+At $\beta_{\rm g}$, the optimal offset is
+$\varphi=\arg\sum_q z_q e^{-\mathrm jq\beta_{\rm g}}$, with $\arg 0=0$.
+Replacing $q$ by $q_{\rm c}=q-(Q-1)/2$ in the exponent of
+\eqref{eq:phase-objective} only rotates the sum. Thus, with
+$\widetilde z_q=z_qe^{-\mathrm j(\varphi+q\beta_{\rm g})}$,
+$F(\beta_{\rm g}+\delta)\ge\sum_q\Re\{\widetilde z_qe^{-\mathrm jq_{\rm c}\delta}\}$
+with equality at $\delta=0$.
+Since $|z_q|\le\sqrt{J_q}$, the second derivative of each
+summand is bounded below by $-q_{\rm c}^2\sqrt{J_q}$.
+Maximizing the resulting quadratic lower bound gives
 \begin{equation}
- \begin{aligned}
- J_q&=\E\big|\mathbf v_q
-          (\mathbf p_{qk}^{\mathsf T}\mathbf X_k)^{\mathsf H}\big|^2\\
-    &=p_k^-\left(|\mathbf v_q\mathbf s_q^{\mathsf H}|^2
-        +(\tau^{\rm post})^- E_p\|\mathbf v_q\|^2\right).
- \end{aligned}
- \label{eq:phase-second}
-\end{equation}
-
-For $\beta=\beta_{\rm g}$, the phase offset that minimizes
-\eqref{eq:phase-error} is $\varphi=\arg\sum_q z_q e^{-\mathrm jq\beta_{\rm g}}$,
-with $\arg 0=0$.
-Set $\widetilde z_q=z_qe^{-\mathrm j(\varphi+q\beta_{\rm g})}$ and
-$q_{\rm c}=q-(Q-1)/2$. Centering the frame indices preserves the
-magnitude in \eqref{eq:phase-objective}, so
-\begin{equation}
- \begin{aligned}
- F(\beta_{\rm g}+\delta)
- &\ge\Re\sum_{q=0}^{Q-1}\widetilde z_qe^{-\mathrm jq_{\rm c}\delta}\\
- &\ge F(\beta_{\rm g})+a_1\delta-\frac12 a_2\delta^2,
- \end{aligned}
- \label{eq:phase-minorant}
-\end{equation}
-where $a_1=\sum_q q_{\rm c}\Im\widetilde z_q$ and
-$a_2=\sum_q q_{\rm c}^2\sqrt{J_q}$. The real part attains
-$F(\beta_{\rm g})$ at $\delta=0$ and has second derivative at least
-$-a_2$ since $|\widetilde z_q|=|z_q|\le\sqrt{J_q}$.
-Maximizing the bound yields
-\begin{equation}
- \beta_k^\star=\operatorname{wrap}(\beta_{\rm g}+a_1/a_2),
+ \beta_k^\star=\operatorname{wrap}\left(\beta_{\rm g}+
+ \frac{\sum_q q_{\rm c}\Im\widetilde z_q}
+      {\sum_q q_{\rm c}^2\sqrt{J_q}}\right),
  \label{eq:phase-step}
 \end{equation}
-where $\operatorname{wrap}$ maps angles to $[-\pi,\pi)$ and the
-step is zero if $a_2=0$. For the fixed belief in
-\eqref{eq:phase-error}, $F(\beta_k^\star)\ge F(\beta_{\rm g})$.
+where $\operatorname{wrap}$ maps angles to $[-\pi,\pi)$ and a zero
+denominator gives zero correction. For a fixed posterior,
+$F(\beta_k^\star)\ge F(\beta_{\rm g})$.
 
-% Queue Tables II and III for the opening page of Section VI.
-\simulationSettings
 \subsection{Overall Algorithm}
 \label{sec:schedule}
 
-Algorithm~\ref{alg:gagp-mp} tracks the activity probability $p_k$
-and the expectation $\mathbf m_k=\E[\alpha_k\mathbf f(\beta_k)]$.
-For $p_k>0$, projecting $\mathbf m_k$ yields the same phase estimate
-as projecting the conditional mean $\mathbf m_k/p_k$ under activity.
-We damp each Gaussian message~\cite{cai2026,shen2025} by linearly
-weighting both the newly computed mean and variance with weight $0.3$.
+At iteration $i$, weighting $\mathbf f(\beta_k^\star)$ by
+$\widetilde p_k$ in \eqref{eq:joint-evidence} gives the current estimate
+of the joint moment $\mathbf m_k=\E[\alpha_k\mathbf f(\beta_k)]$.
+We damp $p_k$ and $\mathbf m_k$ with the same weight,
+\begin{equation}
+ (p_k,\mathbf m_k)\gets(1-\eta_i)(p_k^-,\mathbf m_k^-)
+     +\eta_i\widetilde p_k(1,\mathbf f(\beta_k^\star)).
+ \label{eq:pilot-moments}
+\end{equation}
+where $\eta_1=1$ and $\eta_i=1/2$ for $i>1$. For $p_k>0$,
+$\mathbf m_k/p_k$ is the updated mean rotation vector under
+activity. Since \eqref{eq:phase-projection} is invariant to positive
+scaling, $\widehat\beta_k=\mathcal P(\mathbf m_k/p_k)=\mathcal P(\mathbf m_k)$.
 
-\begin{figure}[!t]
-\centering
-\begin{minipage}{\linewidth}
-\refstepcounter{algorithm}\label{alg:gagp-mp}
-\hrule height 0.8pt\vspace{3pt}
-\textbf{Algorithm \thealgorithm}\enspace GAGP-MP for JADCE\par
-\vspace{3pt}\hrule\vspace{3pt}
-\begin{algorithmic}[1]
-\setlength{\itemsep}{2pt}
- \Require $\mathbf Y$, $\{\mathbf P_k\}$, $\rho$, path powers, scale $s$,
- grids, and trained networks.
- \State Obtain $\widehat\sigma^2$ and normalize as in Section~\ref{sec:linear-estimation}.
- \State \textbf{Initialize} $\widehat{\mathbf Y}_k=\mathbf0$ for all $k$,
- $\mathbf X^{\rm pri}=\mathbf0$, and $v^{\rm pri}=\rho\,\E\|\mathbf H_k\|_F^2/D$
- on the normalized scale. Use the first Gaussian messages directly.
- \State Set $I_{\max}=100$ and $\varepsilon=10^{-4}$.
- \State For $Q=1$, set $\beta_k^\star=0$ and $\overline{\mathbf A}_k=\mathbf P_k$.
- \For{$i=1,\ldots,I_{\max}$}
-  \State Compute $\mathbf E,\mathbf V_k$ by \eqref{eq:pilot-residual} and
-  $(\widetilde p_k,\{\pi_{kh}\})$ by \eqref{eq:joint-evidence}.
-  \State For $Q>1$, set $\beta_k^\star=\beta_{\rm g}$ by
-  \eqref{eq:phase-projection} and refine it for $i>1$ by \eqref{eq:phase-step}.
-  \State Set $(p_k,\mathbf m_k)=\widetilde p_k(1,\mathbf f(\beta_k^\star))$.
-  For $i>1$, average this pair with $(p_k^-,\mathbf m_k^-)$.
-  \State For $Q>1$, set $\widehat\beta_k=\mathcal P(\mathbf m_k)$
-  and update \eqref{eq:common-pilot}.
-  \State Obtain $(\mathbf R_k,v)$ by
-  \eqref{eq:linear-filter}--\eqref{eq:linear-extrinsic-mean}.
-  \State Estimate $\mathbf H_k^{\rm post}$ and $\tau^{\rm post}$ as in Section~\ref{sec:score-denoising}
-  and compute $\overline{\mathbf X}^{(i)},v^{\rm post}$ by
-  \eqref{eq:mixture}--\eqref{eq:joint-average-variance}.
-  \State \textbf{Stop} if $i>1$ and
-  $\|\overline{\mathbf X}^{(i)}-\overline{\mathbf X}^{(i-1)}\|_F
-  <\varepsilon\|\overline{\mathbf X}^{(i-1)}\|_F$.
-  \State Update the linear prior by \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}
-  and set $\widehat{\mathbf Y}_k=\overline{\mathbf A}_k\overline{\mathbf X}_k^{(i)}$.
- \EndFor
- \State \Return $s\overline{\mathbf X}^{(i)}$, $\{p_k,\widehat\alpha_k=
- \mathbf1\{p_k\ge1/2\}\}_{k=1}^K$, and $\{\widehat\beta_k\}_{k=1}^K$ for $Q>1$.
-\end{algorithmic}
-\vspace{3pt}\hrule height 0.8pt
-\end{minipage}
-\end{figure}
+Using $\widehat\beta_k$ in \eqref{eq:common-pilot}, the linear estimator
+passes $(\mathbf R_k,v)$ to the joint denoiser. The denoiser
+combines the two networks' estimates with $p_k$ in
+\eqref{eq:mixture}--\eqref{eq:joint-average-variance} to form the return
+message in \eqref{eq:nonlinear-extrinsic}--\eqref{eq:nonlinear-extrinsic-mean}.
+The mean in \eqref{eq:mixture} also yields the prediction
+$\widehat{\mathbf Y}_k=\overline{\mathbf A}_k\overline{\mathbf X}_k$
+for the next residual in \eqref{eq:pilot-residual}.
+After the first iteration, we damp both Gaussian
+messages~\cite{cai2026,shen2025} with weight $0.3$ on new means
+and variances.
 
 \subsection{Computational Complexity}
 \label{sec:complexity}
 
-Pairing each direction with its satellite Doppler shift leaves $BJ$
-direction--delay pairs. Forming their pilot responses costs
-$O(BJ(N^3+KQN^2))$ per block. Noise estimation by \eqref{eq:mdl}
-adds $O(QNM^2+M^3)$.
+Forming the $BJ$ matrices in \eqref{eq:path-operator-system}
+and applying them in \eqref{eq:paired-response} costs
+$O(BJ(N^3+KQN^2))$ per block. Noise estimation in
+\eqref{eq:mdl} adds $O(QNM^2+M^3)$.
 
-Each iteration uses FFTs of lengths $B_0$ and $B_p$ for the phase
-likelihood and projection, respectively. The linear estimator shares
-one $Q\times Q$ solve across all $MN$ columns. With $C_\theta$ and
-$C_\psi$ denoting the network costs per device, the cost per iteration
-for $1<Q\le KN$ and $B_0,B_p\ge Q$ is bounded by
+For each $(k,b,q)$, the $J$ correlations in \eqref{eq:path-llr}
+share the projection in \eqref{eq:projected-residual}, costing
+$O(MN+JN)$. Each device uses $BJ$ length-$B_0$ FFTs
+in \eqref{eq:path-llr} and a length-$B_p$ FFT per projection in
+\eqref{eq:phase-projection}. All $MN$ columns share one $Q\times Q$
+solve in \eqref{eq:linear-filter}. Let $C_\theta$ and $C_\psi$ denote
+the network costs per device. For $1<Q\le KN$ and $B_0,B_p\ge Q$,
+the cost per iteration is
 \begin{equation*}
  \begin{aligned}
  O\big(&KBQN(M+J)+KBJB_0\log B_0+KB_p\log B_p\\

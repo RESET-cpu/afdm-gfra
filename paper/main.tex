@@ -73,8 +73,10 @@ Doppler shifts cause energy leakage and grid mismatch, degrading grid-based
 sparse recovery. GAGP-MP therefore learns a score-based generative prior
 directly from effective channel samples and combines AFDM features with
 spatial-temporal features to exploit both inter-subcarrier coupling and
-correlations from satellite motion and array geometry. For activity detection, we show that a coarse grid suffices
-for reliable detection even when grid mismatch degrades channel estimation.
+correlations from satellite motion and array geometry. We use the
+energy captured by the best grid response to bound the probability
+of missed detection. The remaining energy sets the error floor for
+channel estimation under the same grid model.
 GAGP-MP accordingly evaluates the joint activity and phase likelihood on a
 coarse grid and pairs each direction with its satellite Doppler shift to
 reduce the hypothesis space.
@@ -101,7 +103,7 @@ $\vect(\cdot)$ stacks matrix columns, and $\I_n$ is the $n\times n$ identity mat
 \input{sections/06_simulation_results}
 \input{sections/07_conclusion}
 
-\IEEEtriggeratref{28}
+\IEEEtriggeratref{25}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}

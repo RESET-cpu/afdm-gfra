@@ -5,9 +5,10 @@ Figure~\ref{fig:system-multiframe} illustrates the uplink of a LEO
 satellite GFRA system with $K$ single-antenna terrestrial devices.
 The satellite carries a uniform planar array (UPA) with $M_y$ and $M_z$
 elements along the local $y$- and $z$-axes, respectively, yielding
-$M=M_yM_z$ receive antennas. Each device transmits with
-probability $p$ independently of the others, and its activity indicator
-$\alpha_k\in\{0,1\}$ remains fixed throughout the block. We denote the
+$M=M_yM_z$ receive antennas. Device $k$ transmits with probability $p$,
+independently of the other devices and the channel realizations.
+Its activity indicator $\alpha_k\in\{0,1\}$ remains fixed throughout
+the block. We denote the
 marginal activity probability available to the receiver by $\rho$,
 which equals $p$ for arbitrary blocks and $p/[1-(1-p)^K]$ for blocks
 conditioned on containing at least one transmission.
@@ -226,8 +227,7 @@ $\mathbf X_k=\mathbf 0$ under inactivity,
  \Pr(\alpha_k=1\mid\mathbf Y)\,
  \E[\mathbf H_k\mid\mathbf Y,\alpha_k=1].
 \end{equation*}
-We assume that device activity is independent of the channel realizations. Fractional
-delays and Doppler shifts spread path energy across chirp
+Fractional delays and Doppler shifts spread path energy across chirp
 subcarriers~\cite{huang2026}, motivating joint estimation of the
 $D=MN^2$ entries of $\mathbf H_k$. This requires combining frames
 with unknown path phases in \eqref{eq:effective-pilot}.

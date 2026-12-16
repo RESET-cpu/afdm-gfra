@@ -3,13 +3,11 @@
 
 We investigated GNSS-independent GFRA in LEO satellite IoT systems
 using a multi-frame AFDM transmission scheme and the proposed GAGP-MP
-receiver. Our analysis showed that grid mismatch affects activity
-detection and channel estimation differently. A coarse grid can
-support reliable activity detection even when the channel
-estimate on the same grid exhibits an error floor. This observation
-motivated evaluating the pilot-based activity likelihood on a coarse
-grid while learning a score-based prior directly for the full effective
-channel.
+receiver. We derived a sufficient condition for a coarse grid to
+meet a target miss probability even when grid mismatch limits
+channel estimation accuracy. This led us to evaluate the activity
+and phase likelihood on the grid and learn a prior for the full
+effective channel.
 
 GAGP-MP exploits the geometric relation between device direction and
 satellite Doppler shift across both tasks. Within the denoiser, it

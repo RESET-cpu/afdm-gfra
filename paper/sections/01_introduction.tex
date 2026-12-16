@@ -141,11 +141,13 @@ exploit both inter-subcarrier coupling in AFDM and correlations from
 satellite motion and array geometry. Learning the effective-channel
 distribution directly avoids the representation error introduced by
 discretizing path delays and Doppler shifts.
-\textbf{\textit{For activity detection,}} we analyze the effect of grid
-mismatch and show that a coarse grid still suffices for reliable detection
-even when mismatch induces an error floor in channel estimation.
-Accordingly, GAGP-MP evaluates the joint activity and phase likelihood on such
-a grid while pairing each array direction with its satellite Doppler shift to
+\textbf{\textit{For activity detection,}} we bound the probabilities
+of missed detection and false alarm for a grid of candidate channel
+responses. We show that a coarse grid can capture enough energy for
+reliable detection even when the energy outside the best projection
+limits channel estimation accuracy. GAGP-MP therefore evaluates the
+joint activity and phase likelihood on a coarse grid and pairs each
+array direction with its satellite Doppler shift to
 reduce search complexity. Iterative message passing then jointly updates the
 channel posterior mean and variance, device activity probabilities, and
 inter-frame phases.
